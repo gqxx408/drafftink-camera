@@ -1,0 +1,69 @@
+/* ============================================================
+   Doc Cam UI - Color & Type Design Tokens
+   展台软件界面 - 希沃大屏
+   ============================================================ */
+
+:root {
+  /* Brand - 科技蓝 */
+  --brand-primary: #3B82F6;
+  --brand-primary-hover: #60A5FA;
+  --brand-primary-active: #2563EB;
+  --brand-primary-foreground: #FFFFFF;
+
+  /* Background & Surfaces */
+  --brand-background: #0F172A;
+  --brand-foreground: #F1F5F9;
+
+  --brand-surface: #1E293B;
+  --brand-surface-hover: #334155;
+  --brand-surface-2: #475569;
+  --brand-surface-foreground: #F1F5F9;
+
+  --brand-muted: #334155;
+  --brand-muted-foreground: #94A3B8;
+
+  /* Border & Ring */
+  --brand-border: #475569;
+  --brand-input: #475569;
+  --brand-ring: #3B82F6;
+
+  /* Card */
+  --brand-card: #1E293B;
+  --brand-card-foreground: #F1F5F9;
+
+  /* Popover / Dropdown */
+  --brand-popover: #1E293B;
+  --brand-popover-foreground: #F1F5F9;
+
+  /* State Colors */
+  --state-success: #22C55E;
+  --state-warning: #F59E0B;
+  --state-error: #EF4444;
+  --state-info: #3B82F6;
+
+  /* Radius Scale */
+  --brand-radius-sm: 4px;
+  --brand-radius-md: 8px;
+  --brand-radius-lg: 12px;
+  --brand-radius-xl: 16px;
+
+  /* Shadow */
+  --brand-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --brand-shadow-2: 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --brand-shadow-3: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+
+  /* Typography */
+  --brand-font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+/* Base styles */
+html {
+  font-family: var(--brand-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--brand-background);
+  color: var(--brand-foreground);
+}

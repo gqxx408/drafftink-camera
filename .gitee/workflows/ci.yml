@@ -1,0 +1,221 @@
+version: '1.0'
+
+stages:
+  - name: build
+    displayName: "构建三端包"
+  - name: release
+    displayName: "发版到 Gitee Release"
+
+# 触发：master 推送 + release 关键字，或 tag v*
+trigger:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+  note: "commit message 含 'release:' 也会触发"
+
+jobs:
+  # =========================================================
+  # 1. Fedora 44 原生构建（主战场）
+  # =========================================================
+  fedora-build:
+    name: Fedora44-Linux
+    runsOn: ubuntu-latest
+    container: fedora:44
+    stage: build
+    steps:
+      - checkout: self
+
+      - name: Install Rust (rustup, 覆盖 dnf 旧版)
+        run: |
+          dnf install -y curl git
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          echo "export PATH=$HOME/.cargo/bin:$PATH" >> $BASH_ENV
+          source $HOME/.cargo/env
+          rustc --version
+
+      - name: Install Tauri + 媒体依赖
+        run: |
+          dnf install -y \
+            webkit2gtk4.1-devel openssl-devel curl wget file \
+            libappindicator-gtk3-devel librsvg2-devel libxdo-devel \
+            gtk3-devel clang lld \
+            pipewire-devel libv4l-devel \
+            gstreamer1-devel gstreamer1-plugins-base-devel \
+            gstreamer1-plugins-good gstreamer1-plugins-bad-free-devel \
+            nodejs npm rpm-build appstream fuse
+
+      - name: Frontend build
+        run: |
+          source $HOME/.cargo/env
+          cd src-frontend
+          npm ci
+          npm run build
+          cd ..
+
+      - name: Tauri build (Fedora)
+        run: |
+          source $HOME/.cargo/env
+          cd src-tauri
+          cargo tauri build
+          cd ..
+
+      - name: Collect Linux artifacts
+        run: |
+          mkdir -p out/linux
+          cp src-tauri/target/release/bundle/rpm/*.rpm out/linux/ || true
+          cp src-tauri/target/release/bundle/appimage/*.AppImage out/linux/ || true
+          ls -lh out/linux
+
+      - name: Define artifact
+        artifacts:
+          - name: LINUX_RELEASE
+            path:
+              - out/linux/*
+
+  # =========================================================
+  # 2. Windows 10/11（msvc 标准包）
+  # =========================================================
+  win10-build:
+    name: Windows10-msvc
+    runsOn: windows-latest
+    stage: build
+    steps:
+      - checkout: self
+
+      - name: Install Rust
+        run: |
+          rustup target add x86_64-pc-windows-msvc
+          rustc --version
+
+      - name: Frontend build
+        run: |
+          cd src-frontend
+          npm ci
+          npm run build
+          cd ..
+
+      - name: Tauri build (Win10)
+        run: |
+          cd src-tauri
+          cargo tauri build
+          cd ..
+
+      - name: Collect Win10 artifacts
+        run: |
+          mkdir -p out/win10
+          copy src-tauri\target\release\bundle\msi\*.msi out\win10\
+          copy src-tauri\target\release\bundle\nsis\*.exe out\win10\
+
+      - name: Define artifact
+        artifacts:
+          - name: WIN10_RELEASE
+            path:
+              - out/win10/*
+
+  # =========================================================
+  # 3. Windows 7（nightly + build-std + xwin 交叉）
+  # =========================================================
+  win7-build:
+    name: Windows7-cross
+    runsOn: ubuntu-latest
+    stage: build
+    steps:
+      - checkout: self
+
+      - name: Setup nightly + xwin
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+          source $HOME/.cargo/env
+          rustup toolchain install nightly-2026-10-26 --profile minimal
+          rustup component add rust-src --toolchain nightly-2026-10-26
+          cargo +nightly-2026-10-26 install cargo-xwin
+
+      - name: Node
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nodejs npm
+
+      - name: Frontend build
+        run: |
+          source $HOME/.cargo/env
+          cd src-frontend
+          npm ci
+          npm run build
+          cd ..
+
+      - name: Pull WebView2 109 (Split) from Gitee & Merge
+  env:
+    GITEE_OWNER: gqxx408
+    GITEE_REPO: drafftink-whiteboard
+    GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+  run: |
+    set -euxo pipefail
+    mkdir -p src-tauri/webview2-fixed
+    BASE="https://gitee.com/${GITEE_OWNER}/${GITEE_REPO}/releases/download/assets-v1"
+    
+    # 下载分卷
+    curl -fSL -o /tmp/wv2.part_aa "$BASE/webview2-109-x64.part_aa?access_token=$GITEE_TOKEN"
+    curl -fSL -o /tmp/wv2.part_ab "$BASE/webview2-109-x64.part_ab?access_token=$GITEE_TOKEN"
+    
+    # 合并（cat 顺序很重要）
+    cat /tmp/wv2.part_aa /tmp/wv2.part_ab > /tmp/webview2-109-x64.tar.xz
+    
+    # 解压到目标
+    tar -xJf /tmp/webview2-109-x64.tar.xz -C src-tauri
+    # 此时目录为 src-tauri/Microsoft.WebView2.FixedVersionRuntime.109.0.1518.140.x64/
+    # 为了路径统一，可建软链或改 tauri.conf.json
+    mv src-tauri/Microsoft.WebView2.FixedVersionRuntime.109.0.1518.140.x64 src-tauri/webview2-fixed/
+
+      - name: Package NSIS (win7)
+        run: |
+          sudo apt-get install -y nsis
+          mkdir -p out/win7
+          cp src-tauri/target/x86_64-win7-windows-msvc/release/xivo-whiteboard.exe out/win7/ || true
+          # 把 WebView2 109 固定版放进打包目录（需你提前放 release 附件或内网）
+          makensis packaging/win7/xivo-win7.nsi
+
+      - name: Collect Win7 artifacts
+        run: |
+          mkdir -p out/win7
+          cp packaging/win7/output/*.exe out/win7/ || true
+          ls -lh out/win7
+
+      - name: Define artifact
+        artifacts:
+          - name: WIN7_RELEASE
+            path:
+              - out/win7/*
+
+  # =========================================================
+  # 4. 发版（Gitee Release）
+  # =========================================================
+  publish:
+    name: Gitee-Release
+    runsOn: ubuntu-latest
+    stage: release
+    steps:
+      - checkout: self
+
+      - step: release@gitee
+        name: release_gitee
+        displayName: "发布到 Gitee Release"
+        releaseName: "Drafftink Whiteboard v.${GITEE_PIPELINE_BUILD_NUMBER}"
+        description: |
+          ## XiVo Whiteboard 自动发版
+          - Fedora 44 原生包（RPM/AppImage）
+          - Windows 10/11 安装包
+          - Windows 7 兼容包（WebView2 109 内置）
+        tagName: "v.${GITEE_PIPELINE_BUILD_NUMBER}"
+        upstreamArtifact:
+          - LINUX_RELEASE
+          - WIN10_RELEASE
+          - WIN7_RELEASE
+        assertFiles:
+          - "*.rpm"
+          - "*.AppImage"
+          - "*.msi"
+          - "*.exe"
+        prerelease: false
+        allowUpdate: true

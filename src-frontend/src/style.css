@@ -1,0 +1,93 @@
+/* ============================================================
+   Drafftink Whiteboard - Design Tokens
+   来源：doc-cam-ui.design/colors_and_type.css（希沃大屏 · 科技蓝）
+   ============================================================ */
+
+:root {
+  /* Brand - 科技蓝 */
+  --brand-primary: #3b82f6;
+  --brand-primary-hover: #60a5fa;
+  --brand-primary-active: #2563eb;
+  --brand-primary-foreground: #ffffff;
+
+  /* Background & Surfaces */
+  --brand-background: #0f172a;
+  --brand-foreground: #f1f5f9;
+
+  --brand-surface: #1e293b;
+  --brand-surface-hover: #334155;
+  --brand-surface-2: #475569;
+  --brand-surface-foreground: #f1f5f9;
+
+  --brand-muted: #334155;
+  --brand-muted-foreground: #94a3b8;
+
+  /* Border & Ring */
+  --brand-border: #475569;
+  --brand-input: #475569;
+  --brand-ring: #3b82f6;
+
+  /* Card / Popover */
+  --brand-card: #1e293b;
+  --brand-card-foreground: #f1f5f9;
+  --brand-popover: #1e293b;
+  --brand-popover-foreground: #f1f5f9;
+
+  /* State Colors */
+  --state-success: #22c55e;
+  --state-warning: #f59e0b;
+  --state-error: #ef4444;
+  --state-info: #3b82f6;
+
+  /* Radius */
+  --brand-radius-sm: 4px;
+  --brand-radius-md: 8px;
+  --brand-radius-lg: 12px;
+  --brand-radius-xl: 16px;
+
+  /* Shadow */
+  --brand-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --brand-shadow-2: 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --brand-shadow-3: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+
+  /* Typography */
+  --brand-font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+
+  /* 旧变量名映射（兼容少量未迁移组件，如 ToastHost） */
+  --bg: var(--brand-background);
+  --bg-soft: var(--brand-surface);
+  --panel: var(--brand-surface);
+  --border: var(--brand-border);
+  --text: var(--brand-foreground);
+  --text-dim: var(--brand-muted-foreground);
+  --accent: var(--brand-primary);
+  --danger: var(--state-error);
+  --ok: var(--state-success);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--brand-background);
+  color: var(--brand-foreground);
+  font-family: var(--brand-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}

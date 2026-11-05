@@ -1,0 +1,38 @@
+{
+  "$schema": "camera-capability-v1",
+  "models": {
+    "SC13": {
+      "vid": "0x1FF7", "pid": "0x00A1",
+      "light":   { "type": "hid_pwm", "levels": [25, 50, 100] },
+      "focus":   { "type": "uvc_manual", "range": [0, 255] },
+      "denoise": true,
+      "mirror_default": false,
+      "capture": { "method": "preview_frame", "timeout_ms": 5000 },
+      "hid_commands": [
+        { "name": "light_on",  "bytes_hex": "AA BB CC 02 02 02 00 01", "verified": false },
+        { "name": "light_off", "bytes_hex": "AA BB CC 02 02 02 00 00", "verified": false }
+      ]
+    },
+    "SC05": {
+      "vid": "0x1FF7", "pid": "0x00A2",
+      "light":   { "type": "uvc_backlight_compensation" },
+      "focus":   { "type": "uvc_auto" },
+      "denoise": false,
+      "mirror_default": true,
+      "capture": { "method": "still_pin", "fallback": "preview_frame" }
+    }
+  },
+  "fallback": {
+    "vid": "0x0000", "pid": "0x0000",
+    "light":   { "type": "none" },
+    "focus":   { "type": "uvc_auto" },
+    "denoise": false,
+    "mirror_default": false,
+    "capture": { "method": "preview_frame", "timeout_ms": 5000 }
+  },
+  "resolution_profiles": {
+    "text":    { "w": 1920, "h": 1080, "fps": 10, "brightness": 20, "contrast": 76 },
+    "fluency": { "w": 1280, "h": 720,  "fps": 20, "auto_light": true, "denoise": true },
+    "photo":   { "w": 1920, "h": 1080, "fps": 10, "denoise": true }
+  }
+}

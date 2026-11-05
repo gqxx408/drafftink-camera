@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Drafftink Whiteboard —— WiX v3 安装包源（不是 v4）。
+  只打包「主程序 exe + WebView2 固定运行时文件夹 + 图标 + 快捷方式」，
+  设备档案默认等运行时资源已编进二进制，无需随包分发。
+
+  由 candle 注入的变量（-dX=...）：
+    BIN_DIR      含 drafftink-whiteboard.exe 的目录（cargo 产物目录）
+                 例：..\..\src-tauri\target\x86_64-win7-windows-msvc\release
+    ICON_DIR     icon.ico 所在目录（例：..\..\src-tauri\icons）
+    VERSION      版本号（默认 0.1.0）
+    WebView2Dir  Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64 目录
+                 （由 heat.exe 在 build-installers.bat 中注入，主包不直接引用）
+  说明：
+    - 升级用 UpgradeCode（见下）保持稳定，仅改 VERSION 即可触发升级/覆盖。
+    - 安装目录：ProgramFiles64Folder\Drafftink Whiteboard。
+    - WebView2Components 由 build-installers.bat 里的 heat.exe 生成（webview.wxs）。
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
+     xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
+
+  <?define ProductName = "Drafftink Whiteboard" ?>
+  <?define Manufacturer = "Drafftink" ?>
+  <?define UpgradeCode = "66CEE304-58DE-4B7F-A1A3-FF85DA435F67" ?>
+  <?define MainExe = "drafftink-whiteboard.exe" ?>
+  <?define WebView2FolderName = "Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64" ?>
+  <!-- VERSION / BIN_DIR / ICON_DIR 由 candle -d 注入；这里给默认值避免漏传报错 -->
+  <?ifndef VERSION ?>
+    <?define VERSION = "0.1.0" ?>
+  <?endif ?>
+
+  <Product Id="*"
+           Name="$(var.ProductName)"
+           Version="$(var.VERSION)"
+           Manufacturer="$(var.Manufacturer)"
+           Language="2052"
+           Codepage="936"
+           UpgradeCode="$(var.UpgradeCode)">
+
+    <Package Id="*" InstallerVersion="500" Compressed="yes"
+             Platform="x64" Languages="2052" SummaryCodepage="936" />
+
+    <!-- 同 UpgradeCode、不同 VERSION 的版本：高版覆盖低版；低版不让覆盖高版 -->
+    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的 $(var.ProductName)，请先卸载。" />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- 控制面板 / 卸载入口 -->
+    <Icon Id="AppIcon" SourceFile="$(var.ICON_DIR)\icon.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/drafftink/whiteboard" />
+    <Property Id="ALLUSERS" Value="1" />
+    <Property Id="WixAppFolder" Value="WixPerMachineFolder" />
+
+    <Feature Id="Complete" Title="$(var.ProductName)" Level="1">
+      <ComponentGroupRef Id="AppComponents" />
+      <ComponentGroupRef Id="WebView2Components" />
+    </Feature>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="$(var.ProductName)">
+          <!-- WebView2 固定运行时：Tauri fixedRuntime 期望该名称的文件夹与 exe 同目录 -->
+          <Directory Id="WebView2RuntimeDir" Name="$(var.WebView2FolderName)" />
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppStartMenuDir" Name="$(var.ProductName)" />
+      </Directory>
+      <Directory Id="DesktopFolder" />
+    </Directory>
+
+    <ComponentGroup Id="AppComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExeComponent" Guid="*">
+        <File Id="MainExeFile" Source="$(var.BIN_DIR)\$(var.MainExe)" KeyPath="yes" />
+      </Component>
+
+      <Component Id="StartMenuShortcut" Guid="*" Directory="AppStartMenuDir">
+        <Shortcut Id="StartMenuShortcut" Name="$(var.ProductName)"
+                  Target="[#MainExeFile]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="AppStartMenuRm" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\$(var.Manufacturer)\$(var.ProductName)"
+                      Name="StartMenuInstalled" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcut" Guid="*" Directory="DesktopFolder">
+        <Shortcut Id="DesktopShortcut" Name="$(var.ProductName)"
+                  Target="[#MainExeFile]" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER" />
+        <RegistryValue Root="HKCU" Key="Software\$(var.Manufacturer)\$(var.ProductName)"
+                      Name="DesktopInstalled" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <!-- WebView2Components 来自 heat.exe 生成的 webview.wxs（见 build-installers.bat） -->
+
+    <WixVariable Id="WixUISupportPerMachine" Value="1" />
+    <UIRef Id="WixUI_InstallDir" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+  </Product>
+</Wix>

@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>批注菜单</title>
+    <style id="theme-vars">
+/* ============================================================
+   Doc Cam UI - Color & Type Design Tokens
+   展台软件界面 - 希沃大屏
+   ============================================================ */
+
+:root {
+  /* Brand - 科技蓝 */
+  --brand-primary: #3B82F6;
+  --brand-primary-hover: #60A5FA;
+  --brand-primary-active: #2563EB;
+  --brand-primary-foreground: #FFFFFF;
+
+  /* Background & Surfaces */
+  --brand-background: #0F172A;
+  --brand-foreground: #F1F5F9;
+
+  --brand-surface: #1E293B;
+  --brand-surface-hover: #334155;
+  --brand-surface-2: #475569;
+  --brand-surface-foreground: #F1F5F9;
+
+  --brand-muted: #334155;
+  --brand-muted-foreground: #94A3B8;
+
+  /* Border & Ring */
+  --brand-border: #475569;
+  --brand-input: #475569;
+  --brand-ring: #3B82F6;
+
+  /* Card */
+  --brand-card: #1E293B;
+  --brand-card-foreground: #F1F5F9;
+
+  /* Popover / Dropdown */
+  --brand-popover: #1E293B;
+  --brand-popover-foreground: #F1F5F9;
+
+  /* State Colors */
+  --state-success: #22C55E;
+  --state-warning: #F59E0B;
+  --state-error: #EF4444;
+  --state-info: #3B82F6;
+
+  /* Radius Scale */
+  --brand-radius-sm: 4px;
+  --brand-radius-md: 8px;
+  --brand-radius-lg: 12px;
+  --brand-radius-xl: 16px;
+
+  /* Shadow */
+  --brand-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2);
+  --brand-shadow-2: 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --brand-shadow-3: 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+
+  /* Typography */
+  --brand-font-sans: 'Inter', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+/* Base styles */
+html {
+  font-family: var(--brand-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background-color: var(--brand-background);
+  color: var(--brand-foreground);
+}
+
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.1/dist/index.global.js"></script>
+    <script src="https://unpkg.com/lucide@1.8.0/dist/umd/lucide.min.js"></script>
+    <style type="text/tailwindcss">
+  @theme inline {
+    --color-background: var(--brand-background);
+    --color-foreground: var(--brand-foreground);
+    --color-card: var(--brand-card);
+    --color-card-foreground: var(--brand-card-foreground);
+    --color-popover: var(--brand-popover);
+    --color-popover-foreground: var(--brand-popover-foreground);
+    --color-primary: var(--brand-primary);
+    --color-primary-foreground: var(--brand-primary-foreground);
+    --color-muted: var(--brand-muted);
+    --color-muted-foreground: var(--brand-muted-foreground);
+    --color-border: var(--brand-border);
+    --color-input: var(--brand-input);
+    --color-ring: var(--brand-ring);
+    --radius-sm: var(--brand-radius-sm);
+    --radius-md: var(--brand-radius-md);
+    --radius-lg: var(--brand-radius-lg);
+    --radius-xl: var(--brand-radius-xl);
+  }
+  @layer base {
+    body { background: var(--brand-background); color: var(--brand-foreground); }
+    td, th { @apply break-words; word-break: break-all; word-break: auto-phrase; }
+    th { @apply whitespace-nowrap; }
+  }
+    </style>
+    <style id="semantic-token-fallback">
+      .bg-background { background-color: var(--brand-background); }
+      .text-background { color: var(--brand-background); }
+      .border-background { border-color: var(--brand-background); }
+      .ring-background { --tw-ring-color: var(--brand-background); }
+      .bg-foreground { background-color: var(--brand-foreground); }
+      .text-foreground { color: var(--brand-foreground); }
+      .border-foreground { border-color: var(--brand-foreground); }
+      .ring-foreground { --tw-ring-color: var(--brand-foreground); }
+      .bg-card { background-color: var(--brand-card); }
+      .text-card { color: var(--brand-card); }
+      .border-card { border-color: var(--brand-card); }
+      .ring-card { --tw-ring-color: var(--brand-card); }
+      .bg-card-foreground { background-color: var(--brand-card-foreground); }
+      .text-card-foreground { color: var(--brand-card-foreground); }
+      .border-card-foreground { border-color: var(--brand-card-foreground); }
+      .ring-card-foreground { --tw-ring-color: var(--brand-card-foreground); }
+      .bg-popover { background-color: var(--brand-popover); }
+      .text-popover { color: var(--brand-popover); }
+      .border-popover { border-color: var(--brand-popover); }
+      .ring-popover { --tw-ring-color: var(--brand-popover); }
+      .bg-popover-foreground { background-color: var(--brand-popover-foreground); }
+      .text-popover-foreground { color: var(--brand-popover-foreground); }
+      .border-popover-foreground { border-color: var(--brand-popover-foreground); }
+      .ring-popover-foreground { --tw-ring-color: var(--brand-popover-foreground); }
+      .bg-primary { background-color: var(--brand-primary); }
+      .text-primary { color: var(--brand-primary); }
+      .border-primary { border-color: var(--brand-primary); }
+      .ring-primary { --tw-ring-color: var(--brand-primary); }
+      .bg-primary-foreground { background-color: var(--brand-primary-foreground); }
+      .text-primary-foreground { color: var(--brand-primary-foreground); }
+      .border-primary-foreground { border-color: var(--brand-primary-foreground); }
+      .ring-primary-foreground { --tw-ring-color: var(--brand-primary-foreground); }
+      .bg-muted { background-color: var(--brand-muted); }
+      .text-muted { color: var(--brand-muted); }
+      .border-muted { border-color: var(--brand-muted); }
+      .ring-muted { --tw-ring-color: var(--brand-muted); }
+      .bg-muted-foreground { background-color: var(--brand-muted-foreground); }
+      .text-muted-foreground { color: var(--brand-muted-foreground); }
+      .border-muted-foreground { border-color: var(--brand-muted-foreground); }
+      .ring-muted-foreground { --tw-ring-color: var(--brand-muted-foreground); }
+      .bg-border { background-color: var(--brand-border); }
+      .text-border { color: var(--brand-border); }
+      .border-border { border-color: var(--brand-border); }
+      .ring-border { --tw-ring-color: var(--brand-border); }
+      .bg-input { background-color: var(--brand-input); }
+      .text-input { color: var(--brand-input); }
+      .border-input { border-color: var(--brand-input); }
+      .ring-input { --tw-ring-color: var(--brand-input); }
+      .bg-ring { background-color: var(--brand-ring); }
+      .text-ring { color: var(--brand-ring); }
+      .border-ring { border-color: var(--brand-ring); }
+      .ring-ring { --tw-ring-color: var(--brand-ring); }
+    </style>
+    <style>
+      .no-scrollbar::-webkit-scrollbar { display: none; }
+      .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+      [data-icon] {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        -webkit-mask-size: contain;
+        mask-size: contain;
+        -webkit-mask-repeat: no-repeat;
+        mask-repeat: no-repeat;
+        -webkit-mask-position: center;
+        mask-position: center;
+        background-color: currentColor;
+      }
+    </style>
+    <style id="critical-layout">
+      /* App shell layout - bottom toolbar fixed, content area fills remaining space */
+      html, body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+      }
+      #app-shell {
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+        width: 100vw;
+      }
+      #camera-view-area {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+        overflow: hidden;
+      }
+      #bottom-toolbar {
+        height: 96px;
+        flex-shrink: 0;
+      }
+      /* Grid texture for camera view background */
+      .camera-grid-bg {
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
+      }
+      /* Toolbar button styles */
+      .toolbar-btn {
+        width: 96px;
+        height: 80px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border-radius: 8px;
+        background: transparent;
+        border: none;
+        color: var(--brand-muted-foreground);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        user-select: none;
+      }
+      .toolbar-btn:hover,
+      .toolbar-btn:active,
+      .toolbar-btn.active {
+        background: rgba(59, 130, 246, 0.2);
+        color: #FFFFFF;
+      }
+      .toolbar-btn .icon {
+        width: 28px;
+        height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .toolbar-btn .label {
+        font-size: 14px;
+        line-height: 1;
+      }
+      /* Glassmorphism for toolbar */
+      .toolbar-glass {
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border-top: 1px solid var(--brand-border);
+      }
+
+      /* Annotation popup styles */
+      .annotation-btn-wrapper {
+        position: relative;
+      }
+      #annotation-popup {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: 320px;
+        background: var(--brand-popover);
+        border-radius: 12px;
+        box-shadow: var(--brand-shadow-2);
+        padding: 20px;
+        animation: popupSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        z-index: 100;
+        border: 1px solid var(--brand-border);
+      }
+      @keyframes popupSlideUp {
+        from {
+          opacity: 0;
+          transform: translateX(-50%) translateY(12px) scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0) scale(1);
+        }
+      }
+      /* Popup arrow */
+      #annotation-popup::after {
+        content: '';
+        position: absolute;
+        bottom: -7px;
+        left: 50%;
+        transform: translateX(-50%) rotate(45deg);
+        width: 14px;
+        height: 14px;
+        background: var(--brand-popover);
+        border-right: 1px solid var(--brand-border);
+        border-bottom: 1px solid var(--brand-border);
+      }
+      .popup-section-title {
+        font-size: 14px;
+        color: var(--brand-muted-foreground);
+        margin-bottom: 12px;
+        font-weight: 500;
+      }
+      .thickness-buttons {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+      }
+      .thickness-btn {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        background: transparent;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+        padding: 0;
+      }
+      .thickness-btn:hover {
+        background: rgba(255, 255, 255, 0.05);
+      }
+      .thickness-btn.active {
+        border-color: var(--brand-primary);
+      }
+      .thickness-dot {
+        border-radius: 50%;
+        background: #FFFFFF;
+      }
+      .thickness-dot.thin {
+        width: 12px;
+        height: 12px;
+      }
+      .thickness-dot.medium {
+        width: 20px;
+        height: 20px;
+      }
+      .thickness-dot.thick {
+        width: 32px;
+        height: 32px;
+      }
+      .color-palette {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 12px;
+        justify-items: center;
+      }
+      .color-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 2px solid transparent;
+        cursor: pointer;
+        position: relative;
+        transition: all 0.2s ease;
+        padding: 0;
+        outline: none;
+      }
+      .color-btn:hover {
+        transform: scale(1.08);
+      }
+      .color-btn.active {
+        border-color: #FFFFFF;
+        box-shadow: 0 0 0 2px var(--brand-primary);
+      }
+      .popup-divider {
+        height: 1px;
+        background: var(--brand-border);
+        margin: 16px 0;
+      }
+    </style>
+</head>
+<body class="font-sans antialiased">
+    <div id="app-shell">
+        <!-- 主内容区 - 摄像头画面区域 -->
+        <section id="camera-view-area" class="camera-grid-bg bg-background flex items-center justify-center">
+            <div class="flex flex-col items-center justify-center gap-4 text-center">
+                <div class="w-20 h-20 rounded-full flex items-center justify-center" style="background: rgba(59, 130, 246, 0.1);">
+                    <i data-lucide="camera" class="w-10 h-10" style="color: var(--brand-muted-foreground);"></i>
+                </div>
+                <p class="text-lg" style="color: var(--brand-muted-foreground);">请连接展台设备</p>
+            </div>
+        </section>
+
+        <!-- 底部工具栏 -->
+        <footer id="bottom-toolbar" class="toolbar-glass flex items-center justify-center px-6">
+            <div class="flex items-center gap-4">
+                <!-- 移动 -->
+                <button class="toolbar-btn" type="button">
+                    <span class="icon">
+                        <i data-lucide="hand"></i>
+                    </span>
+                    <span class="label">移动</span>
+                </button>
+
+                <!-- 批注 -->
+                <div class="annotation-btn-wrapper">
+                    <button class="toolbar-btn active" type="button" data-dom-id="btn-annotation">
+                        <span class="icon">
+                            <i data-lucide="pen-tool"></i>
+                        </span>
+                        <span class="label">批注</span>
+                    </button>
+
+                    <!-- 批注弹出菜单 -->
+                    <div id="annotation-popup">
+                        <!-- 笔触粗细 -->
+                        <div class="popup-section">
+                            <div class="popup-section-title">笔触粗细</div>
+                            <div class="thickness-buttons">
+                                <button class="thickness-btn" type="button" data-dom-id="annotation-thickness">
+                                    <span class="thickness-dot thin"></span>
+                                </button>
+                                <button class="thickness-btn active" type="button" data-dom-id="annotation-thickness">
+                                    <span class="thickness-dot medium"></span>
+                                </button>
+                                <button class="thickness-btn" type="button" data-dom-id="annotation-thickness">
+                                    <span class="thickness-dot thick"></span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="popup-divider"></div>
+
+                        <!-- 颜色选择 -->
+                        <div class="popup-section">
+                            <div class="popup-section-title">颜色</div>
+                            <div class="color-palette">
+                                <button class="color-btn active" type="button" data-dom-id="annotation-color" style="background-color: #EF4444;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #F97316;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #EAB308;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #22C55E;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #14B8A6;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #3B82F6;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #8B5CF6;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #EC4899;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #FFFFFF; border: 1px solid var(--brand-border);"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #6B7280;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #374151;"></button>
+                                <button class="color-btn" type="button" data-dom-id="annotation-color" style="background-color: #000000; border: 1px solid var(--brand-border);"></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 橡皮 -->
+                <button class="toolbar-btn" type="button">
+                    <span class="icon">
+                        <i data-lucide="eraser"></i>
+                    </span>
+                    <span class="label">橡皮</span>
+                </button>
+
+                <!-- 撤销 -->
+                <button class="toolbar-btn" type="button">
+                    <span class="icon">
+                        <i data-lucide="undo-2"></i>
+                    </span>
+                    <span class="label">撤销</span>
+                </button>
+
+                <!-- 拍照 -->
+                <button class="toolbar-btn" type="button">
+                    <span class="icon">
+                        <i data-lucide="camera"></i>
+                    </span>
+                    <span class="label">拍照</span>
+                </button>
+
+                <!-- 灯光 -->
+                <button class="toolbar-btn" type="button" data-dom-id="btn-lamp">
+                    <span class="icon">
+                        <i data-lucide="lightbulb"></i>
+                    </span>
+                    <span class="label">灯光</span>
+                </button>
+
+                <!-- 设置 -->
+                <button class="toolbar-btn" type="button" data-dom-id="btn-settings">
+                    <span class="icon">
+                        <i data-lucide="settings"></i>
+                    </span>
+                    <span class="label">设置</span>
+                </button>
+            </div>
+        </footer>
+    </div>
+
+    <script>lucide.createIcons();</script>
+</body>
+</html>

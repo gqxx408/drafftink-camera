@@ -1,0 +1,33 @@
+# Rust
+/target/
+/target-win/
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+
+# 通用
+*.log
+.DS_Store
+Thumbs.db
+# 构建产物
+/target/
+/dist/
+**/target/
+**/dist/
+node_modules/
+
+# Windows 安装包与固定运行时
+*.msi
+*.exe
+*-setup.exe
+*.cab
+*.wsl
+*.vhdx
+Microsoft.WebView2.FixedVersionRuntime.*/
+webview2-fixed/
+
+# 发布件
+/releases/
+SHA256SUMS

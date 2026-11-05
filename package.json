@@ -1,0 +1,15 @@
+{
+  "name": "drafftink-whiteboard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Drafftink Whiteboard 根工程壳：统一入口调用 src-frontend 的 tauri CLI（npx tauri 必须在含 CLI 的目录语义下运行）",
+  "scripts": {
+    "tauri": "node src-frontend/node_modules/@tauri-apps/cli/tauri.js",
+    "build": "npm run fe:build",
+    "build:installer": "npm run tauri -- build",
+    "dev": "npm run fe:dev",
+    "fe:dev": "cd src-frontend && npm run dev",
+    "fe:build": "cd src-frontend && npm run build",
+    "fe:install": "cd src-frontend && npm install --registry=https://registry.npmmirror.com"
+  }
+}

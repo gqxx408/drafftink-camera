@@ -1,0 +1,47 @@
+[package]
+name = "drafftink-whiteboard"
+version = "0.1.0"
+description = "Drafftink Whiteboard - 开源视频展台 + 白板（GPL-3.0，行为仿制）"
+license = "GPL-3.0"
+edition = "2024"
+
+[lib]
+name = "drafftink_whiteboard"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+default = ["hid"]
+# 希沃 HID 控制通道（hidapi/hidraw）；关掉后控制通道只走 Null/Mock
+# ★ GStreamer 已退役（v0.3 §19）：UVC 采集/枚举/热插拔由 video/ 的 cameras crate（MF）承接，
+#   旧 capture/ 预览链路仅剩纯 Rust 彩条/图片源
+hid = ["dep:hidapi"]
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-log = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+log = "0.4"
+thiserror = "2"
+# 图片文件选择（试卷图片当课件）
+tauri-plugin-dialog = "2"
+# 预览帧 PNG 编码 + Image 源（试卷图片）解码
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# 预览帧 base64（IPC 事件负载）
+base64 = "0.22"
+# 希沃 HID 控制通道（hid feature 门控）：hidraw 直写，不碰 UVC 视频接口
+hidapi = { version = "2", optional = true }
+
+# ── video-engine（设计文档 v0.2 §16）：GStreamer 退役替代 ──
+# B 类 USB 主实现：Windows 走 Media Foundation；crate 调用收敛在 video/usb_backend.rs（§21 R5）
+# 文档 §16 写 "0.1" 已过时：0.3 才是当前 API（docs.rs/latest，2026-11 核实）
+cameras = "0.3"
+# 设备档案 devices.d/*.toml（v0.3 §4.7 分层配置与热加载）
+toml = "0.9"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# UVC 标准控制（亮度/对比度/对焦）的 v4l2 ioctl
+libc = "0.2"

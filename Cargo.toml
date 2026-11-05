@@ -1,0 +1,9 @@
+[workspace]
+resolver = "2"
+members = ["src-tauri"]
+
+# 发布档优化：Win7 兼容构建也复用这套（文档 §12.3）
+[profile.release]
+panic = "abort"
+strip = true
+lto = true

@@ -1,0 +1,173 @@
+{
+  "name": "展台软件界面",
+  "version": 1,
+  "description": "面向希沃大屏的展台软件界面，底部工具栏含批注、橡皮、拍照等功能",
+  "data": [
+    {
+      "id": "page-index",
+      "title": "主界面",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1767360000000,
+      "devMetadata": {
+        "htmlSrc": "pages/index.html",
+        "interactions": [
+          {
+            "id": "int-annotation-open",
+            "trigger": "click",
+            "domId": "btn-annotation",
+            "action": "navigate",
+            "targetPageId": "page-annotation-menu",
+            "description": "点击批注按钮打开批注菜单"
+          },
+          {
+            "id": "int-settings-open",
+            "trigger": "click",
+            "domId": "btn-settings",
+            "action": "navigate",
+            "targetPageId": "page-settings-menu",
+            "description": "点击设置按钮打开设置菜单"
+          },
+          {
+            "id": "int-lamp-toggle",
+            "trigger": "click",
+            "domId": "btn-lamp",
+            "action": "toggle",
+            "targetPageId": "page-index",
+            "description": "点击灯光按钮切换展台灯开关"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-annotation-menu",
+      "title": "批注菜单",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1767360000001,
+      "devMetadata": {
+        "htmlSrc": "pages/annotation-menu.html",
+        "stateGroupId": "doccam-toolbar",
+        "stateRole": "derived",
+        "derivedFromHtmlSrc": "pages/index.html",
+        "interactions": [
+          {
+            "id": "int-annotation-close",
+            "trigger": "click",
+            "domId": "btn-annotation",
+            "action": "navigate",
+            "targetPageId": "page-index",
+            "description": "再次点击批注按钮关闭菜单"
+          },
+          {
+            "id": "int-annotation-to-settings",
+            "trigger": "click",
+            "domId": "btn-settings",
+            "action": "navigate",
+            "targetPageId": "page-settings-menu",
+            "description": "从批注菜单切换到设置菜单"
+          },
+          {
+            "id": "int-annotation-color-pick",
+            "trigger": "click",
+            "domId": "annotation-color",
+            "action": "state",
+            "targetPageId": "page-annotation-menu",
+            "description": "选择批注颜色"
+          },
+          {
+            "id": "int-annotation-thickness-pick",
+            "trigger": "click",
+            "domId": "annotation-thickness",
+            "action": "state",
+            "targetPageId": "page-annotation-menu",
+            "description": "选择笔触粗细"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    },
+    {
+      "id": "page-settings-menu",
+      "title": "设置菜单",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1767360000002,
+      "devMetadata": {
+        "htmlSrc": "pages/settings-menu.html",
+        "stateGroupId": "doccam-toolbar",
+        "stateRole": "derived",
+        "derivedFromHtmlSrc": "pages/index.html",
+        "interactions": [
+          {
+            "id": "int-settings-close",
+            "trigger": "click",
+            "domId": "btn-settings",
+            "action": "navigate",
+            "targetPageId": "page-index",
+            "description": "再次点击设置按钮关闭菜单"
+          },
+          {
+            "id": "int-settings-to-annotation",
+            "trigger": "click",
+            "domId": "btn-annotation",
+            "action": "navigate",
+            "targetPageId": "page-annotation-menu",
+            "description": "从设置菜单切换到批注菜单"
+          },
+          {
+            "id": "int-device-select",
+            "trigger": "change",
+            "domId": "device-select",
+            "action": "state",
+            "targetPageId": "page-settings-menu",
+            "description": "切换设备"
+          },
+          {
+            "id": "int-resolution-select",
+            "trigger": "change",
+            "domId": "resolution-select",
+            "action": "state",
+            "targetPageId": "page-settings-menu",
+            "description": "调整分辨率"
+          },
+          {
+            "id": "int-noise-toggle",
+            "trigger": "click",
+            "domId": "noise-reduction-toggle",
+            "action": "toggle",
+            "targetPageId": "page-settings-menu",
+            "description": "切换降噪开关"
+          },
+          {
+            "id": "int-perspective-toggle",
+            "trigger": "click",
+            "domId": "perspective-correction-toggle",
+            "action": "toggle",
+            "targetPageId": "page-settings-menu",
+            "description": "切换透视校正开关"
+          }
+        ]
+      },
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0
+      }
+    }
+  ],
+  "config": {
+    "autoLayout": true,
+    "deviceType": "desktop",
+    "projectName": "展台软件界面"
+  }
+}
