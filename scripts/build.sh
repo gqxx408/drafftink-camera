@@ -39,9 +39,70 @@ fi
 echo "=== Building Linux installers: Drafftink Whiteboard $VERSION ==="
 echo "    host: $(uname -sr)  glibc: $(ldd --version 2>&1 | head -n1 | grep -oE '2\.[0-9]+' | head -n1)"
 
+# --- 0) Sanity: under WSL, a Windows node/npm on PATH breaks the frontend build. ---
+# Windows npm injects `C:\...` style .bin paths that WSL's /bin/sh cannot resolve,
+# surfacing as "vue-tsc: command not found". Warn so the user switches to a
+# Linux node/npm (nvm or apt) before continuing.
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  NP=$(command -v npm 2>/dev/null); ND=$(command -v node 2>/dev/null)
+  case "$NP:$ND" in
+    /mnt/*|*/mnt/*)
+      echo "[WARN] npm/node resolve to a Windows path ($NP / $ND)." >&2
+      echo "        Use a Linux node/npm. Windows npm injects C:\\ paths that" >&2
+      echo "        WSL's sh cannot run -> 'command not found'." >&2
+      ;;
+  esac
+fi
+
+# --- 0b) Pre-flight: Tauri v2 Linux system libraries. ---
+# Missing libudev/gtk/webkit surface as cryptic cargo build-script panics
+# (e.g. "Unable to find libudev"). Check the key .pc files up front and print
+# the exact apt line so the user fixes the environment instead of guessing.
+if command -v pkg-config >/dev/null 2>&1; then
+  MISSING=""
+  for pc in webkit2gtk-4.1 gtk+-3.0 ayatana-appindicator3-0.1 libudev librsvg-2.0 openssl; do
+    pkg-config --exists "$pc" 2>/dev/null || MISSING="$MISSING $pc"
+  done
+  if [ -n "$MISSING" ]; then
+    echo "[WARN] Missing system libraries (pkg-config could not find):$MISSING" >&2
+    echo "        Install Tauri v2 Linux prerequisites, e.g. on Debian/Ubuntu/WSL:" >&2
+    echo "          sudo apt update && sudo apt install -y libwebkit2gtk-4.1-dev \\" >&2
+    echo "            build-essential curl wget file libxdo-dev libssl-dev \\" >&2
+    echo "            libayatana-appindicator3-dev librsvg2-dev libudev-dev pkg-config" >&2
+  fi
+fi
+
 # --- 1) Frontend + Tauri bundle (deb + rpm). No --target (no validation triggers). ---
-( cd src-frontend && npm run build ) || { echo "[ERROR] frontend build failed" >&2; exit 1; }
-cargo tauri build --bundles deb,rpm || { echo "[ERROR] cargo tauri build failed" >&2; exit 1; }
+# Bootstrap deps if they are Windows-installed (reused under WSL) or missing. A
+# Windows install leaves .cmd launchers in .bin; re-installing under Linux
+# regenerates proper launchers. (Tip: also enable drvfs metadata in
+# /etc/wsl.conf so .bin files get the exec bit.)
+(
+  cd src-frontend
+  if [ -f node_modules/.bin/vue-tsc.cmd ] || [ ! -x node_modules/.bin/vue-tsc ]; then
+    echo "[INFO] frontend node_modules looks Windows-installed or launchers missing;"
+    echo "        re-installing under the current (Linux) runtime ..."
+    npm install
+  fi
+  npm run build
+) || { echo "[ERROR] frontend build failed" >&2; exit 1; }
+# Ensure the Tauri CLI is available. Prefer the cargo subcommand; fall back to
+# the npm CLI (@tauri-apps/cli, a devDependency) so we don't force a long
+# `cargo install tauri-cli` source compile when the npm one is already present.
+if cargo tauri --version >/dev/null 2>&1; then
+  TAURI_CMD="cargo tauri"
+elif command -v tauri >/dev/null 2>&1; then
+  TAURI_CMD="tauri"
+elif [ -x src-frontend/node_modules/.bin/tauri ]; then
+  TAURI_CMD="npm exec --prefix src-frontend -- tauri"
+else
+  echo "[ERROR] Tauri CLI not found." >&2
+  echo "        Install it (one of):" >&2
+  echo "          cargo install tauri-cli --version \"^2\"     # cargo subcommand" >&2
+  echo "          npm install                                  # provides @tauri-apps/cli" >&2
+  exit 1
+fi
+$TAURI_CMD build --bundles deb,rpm || { echo "[ERROR] tauri build failed" >&2; exit 1; }
 
 shopt -s nullglob
 DEBS=(src-tauri/target/release/bundle/deb/*.deb)

@@ -24,10 +24,14 @@ REM  src-tauri\ for local packaging; it never adds them to Git.
 REM =====================================================================
 
 set "ARCH=%~1"
-set "BIN_DIR=%~f2"
-set "WEBVIEW_DIR=%~f3"
+set "BIN_DIR="
+if not "%~2"=="" set "BIN_DIR=%~f2"
+set "WEBVIEW_DIR="
+if not "%~3"=="" set "WEBVIEW_DIR=%~f3"
 set "VERSION=%~4"
-set "ARCHIVE_DIR=%~f5"
+if "%VERSION%"=="" set "VERSION=0.1.0"
+set "ARCHIVE_DIR="
+if not "%~5"=="" set "ARCHIVE_DIR=%~f5"
 
 if "%ARCH%"=="" goto :usage
 if "%BIN_DIR%"=="" goto :usage
@@ -39,9 +43,10 @@ if not exist "%BIN_DIR%\%MAIN_EXE%" (
 )
 
 set "ROOT=%~dp0"
+for %%I in ("%ROOT%..") do set "REPO=%%~fI"
 set "OUT_DIR=%ROOT%out"
-set "ICON_DIR=%ROOT%..\src-tauri\icons"
-set "SRC_TAURI=%ROOT%..\src-tauri"
+set "ICON_DIR=%REPO%\src-tauri\icons"
+set "SRC_TAURI=%REPO%\src-tauri"
 set "RT_NAME=Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64"
 set "RT_DEST=%SRC_TAURI%\%RT_NAME%"
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
@@ -52,7 +57,7 @@ if "%WEBVIEW_DIR%"=="" (
   if exist "%RT_DEST%\" (
     set "WEBVIEW_DIR=%RT_DEST%"
   ) else (
-    if "%ARCHIVE_DIR%"=="" set "ARCHIVE_DIR=%~dp0..\..\archive"
+    if "%ARCHIVE_DIR%"=="" for %%I in ("%ROOT%..\..\archive") do set "ARCHIVE_DIR=%%~fI"
     if not exist "%ARCHIVE_DIR%\%RT_NAME%" (
       echo [ERROR] WebView2 runtime not found at:
       echo           %ARCHIVE_DIR%\%RT_NAME%
@@ -89,10 +94,10 @@ echo [1/2] WiX v3 -^> MSI
 "%WIX%\heat.exe" dir "%WEBVIEW_DIR%" -gg -sfrag -sreg -srd -suid -nologo -o "%OUT_DIR%\webview.wxs" -cg WebView2Components -dr WebView2RuntimeDir -var var.WebView2Dir
 if errorlevel 1 exit /b 1
 
-"%WIX%\candle.exe" -arch x64 -nologo -dBIN_DIR="%BIN_DIR%" -DICON_DIR="%ICON_DIR%" -DVERSION="%VERSION%" -dWebView2Dir="%WEBVIEW_DIR%" -ext WixUIExtension -o "%OUT_DIR%\DrafftinkWhiteboard.wixobj" "%ROOT%wix\DrafftinkWhiteboard.wxs"
+"%WIX%\candle.exe" -arch x64 -nologo -dBIN_DIR="%BIN_DIR%" -dICON_DIR="%ICON_DIR%" -dVERSION="%VERSION%" -dWebView2Dir="%WEBVIEW_DIR%" -ext WixUIExtension -o "%OUT_DIR%\DrafftinkWhiteboard.wixobj" "%ROOT%wix\DrafftinkWhiteboard.wxs"
 if errorlevel 1 exit /b 1
 
-"%WIX%\candle.exe" -arch x64 -nologo -dBIN_DIR="%BIN_DIR%" -DICON_DIR="%ICON_DIR%" -DVERSION="%VERSION%" -dWebView2Dir="%WEBVIEW_DIR%" -ext WixUIExtension -o "%OUT_DIR%\webview.wixobj" "%OUT_DIR%\webview.wxs"
+"%WIX%\candle.exe" -arch x64 -nologo -dBIN_DIR="%BIN_DIR%" -dICON_DIR="%ICON_DIR%" -dVERSION="%VERSION%" -dWebView2Dir="%WEBVIEW_DIR%" -ext WixUIExtension -o "%OUT_DIR%\webview.wixobj" "%OUT_DIR%\webview.wxs"
 if errorlevel 1 exit /b 1
 
 "%WIX%\light.exe" -nologo -ext WixUIExtension "%OUT_DIR%\DrafftinkWhiteboard.wixobj" "%OUT_DIR%\webview.wixobj" -o "%OUT_DIR%\DrafftinkWhiteboard-%VERSION%-%ARCH%.msi"
