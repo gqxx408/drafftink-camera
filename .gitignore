@@ -31,3 +31,7 @@ webview2-fixed/
 # 发布件
 /releases/
 SHA256SUMS
+
+# 本地归档暂存（WebView2 109 运行时 CAB、安装包等，均不进 Git）
+/archive/
+scripts/out/
