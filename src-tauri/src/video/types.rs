@@ -115,6 +115,9 @@ pub struct CaptureInfo {
     pub height: u32,
     pub bytes: usize,
     pub seq: u64,
+    /// 拍照得到的 JPEG 字节（M1.5 融合主干：前端直接消费，免去读盘）。
+    /// MJPEG 透传时即为相机原始 JPEG；RGBA 帧则已编码为质量 92 的 JPEG。
+    pub jpeg: Vec<u8>,
 }
 
 /// 错误类型（§7.4 全量定义；M1 只用到子集，其余 M2/M3 接入）。

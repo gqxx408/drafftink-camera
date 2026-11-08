@@ -1,0 +1,30 @@
+# Win7 专属 Cargo 配置 —— 只由 scripts/win7/build-win7.bat 通过 --config 加载。
+# 根 Cargo.toml 与 Win10/11 构建脚本（cargo tauri build / CI win10-build）永不引用本文件。
+#
+# 【按引入者排序的修复阶梯 · 当前停在第 2 级】
+#   第 1 级 改因（统一版本 / default-features=false）：已证伪，见下方注释。
+#   第 2 级 改链接输入（本文件）：[patch] windows-link，把 COM 符号导回 ole32.dll。◀ 当前
+#   第 3 级 YY-Thunks 插桩：最后手段，若启用也只允许写在本 win7 构建脚本内，
+#          绝不进入 Win10 构建脚本；当前不启用。
+#
+# 第 1 级为什么走不通（已在本地 cargo tree / registry 源码核实）：
+#   - wry 0.57.1、webview2-com(-sys) 0.39.1 均硬钉 windows = "0.62"；
+#     tauri-runtime-wry 2.12.3 硬钉 wry = "0.57.0"。降到 0.59/0.58（那时是 ole32）
+#     等于把整个 Tauri 栈降级，会毁掉 M1.5 已落地主干，不可接受。
+#   - windows-core 0.62.2 的 CoTaskMemAlloc/Free 在 imp/bindings.rs、
+#     CoCreateFreeThreadedMarshaler 在 imp/marshaler.rs 是**无条件核心绑定**，
+#     不在任何 feature 之后，关 default-features 甩不掉。
+#   - 但这些绑定全部经过 windows-link 0.2.1 的 link! 宏收口，故第 2 级可一刀解决。
+
+[patch.crates-io]
+# 【路径语义】Cargo 对 --config <file> 中的 patch 相对路径，基准是「config 文件所在目录的父目录」，
+# 不是仓库根、也不是 config 所在目录。实测本文件放 scripts/win7/ 时基准为 scripts/。
+# 为避免这个反直觉语义，build-win7.bat 不用本文件的 path，而是用绝对路径动态注入：
+#   cargo --config "patch.crates-io.windows-link.path=\"<ABS>\"" ...
+# 本文件保留为「配置说明 + 手动排查入口」，可用：
+#   cargo --config scripts/win7/cargo-win7.toml tree -i windows-link
+# 相对写法（基准 scripts/）：win7/patches/windows-link
+windows-link = { path = "win7/patches/windows-link" }
+
+# 注意：注入 [patch] 会让 Cargo 更新 Cargo.lock（windows-link 变为 path 依赖）。
+# build-win7.bat 负责在构建前后备份/恢复 Cargo.lock，确保 Win10 构建看到的是未改动的 lock。

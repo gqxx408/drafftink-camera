@@ -27,8 +27,10 @@ import {
 import { pushToast } from './toast'
 import { FrameReceiver } from '../engine/frame-receiver'
 import { GlBackground } from '../engine/gl-background'
+import type { BoardStore } from './board'
+import type { PictureTag } from './picture'
 
-export function useVideoEngine() {
+export function useVideoEngine(board?: BoardStore) {
   const status = ref<EngineStatus | null>(null)
   const devices = ref<DeviceSummary[]>([])
   const scanning = ref(false)
@@ -331,7 +333,15 @@ export function useVideoEngine() {
     }, '已确认设备命名')
   }
 
-  /** 拍照（video 链路：最新原帧 JPEG92，不经 IPC 传全帧） */
+  /** 当前拍照应归属的 tag：主相机 → 'camera'（四宫格），其它来源 → 'generic' */
+  function tagForCurrent(): PictureTag {
+    const sid = status.value?.source_id
+    const dev = devices.value.find((d) => d.identity_key === sid)
+    if (dev) return dev.is_primary ? 'camera' : 'generic'
+    return 'camera'
+  }
+
+  /** 拍照（video 链路：最新原帧 JPEG92）→ 落盘（Rust 已完成）+ 入白板 */
   async function captureVideo() {
     if (busy.value) return
     busy.value = true
@@ -339,8 +349,10 @@ export function useVideoEngine() {
       flashing.value = true
       setTimeout(() => (flashing.value = false), 220)
       const info = await videoCapture()
+      // M1.5 融合主干：除 toast 外，把照片按 tag 路由插入主白板
+      board?.addCapture(info, tagForCurrent())
       const name = info.path.split(/[\\/]/).pop() ?? info.path
-      pushToast(`已拍照：${name}（${info.width}×${info.height}）`, 'ok')
+      pushToast(`已拍照并入白板：${name}（${info.width}×${info.height}）`, 'ok')
     } catch (e) {
       const err = e as { code?: string; message?: string }
       pushToast(err?.message ?? String(e), 'error')

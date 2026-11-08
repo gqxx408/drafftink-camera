@@ -243,6 +243,8 @@ export interface VideoCaptureInfo {
   height: number
   bytes: number
   seq: number
+  /** JPEG 字节（M1.5 融合：前端直接消费，免读盘）。Rust Vec<u8> → number[]。 */
+  jpeg: number[]
 }
 
 export function videoStatus(): Promise<EngineStatus> {

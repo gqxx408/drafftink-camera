@@ -1,0 +1,2 @@
+Drafftink Whiteboard - Win7 版发布说明
+Win7 版附带微软官方 UCRT 运行库组件（随程序目录部署）

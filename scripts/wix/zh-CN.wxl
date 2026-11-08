@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  WiX 本地化文件：承载含中文的安装串，并显式声明数据库代码页为 936（GBK/ANSI）。
+  这是 WiX 设定数据库代码页的标准机制——比 Product/@Codepage 可靠
+  （后者会被 Language 回落逻辑覆盖成 1252，导致 LGHT0311）。
+  由 build-installers.bat 的 candle -loc 传入。
+-->
+<WixLocalization Culture="zh-CN" Codepage="936"
+                 xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="DowngradeMessage">已安装更高版本的 Drafftink Whiteboard，请先卸载。</String>
+</WixLocalization>

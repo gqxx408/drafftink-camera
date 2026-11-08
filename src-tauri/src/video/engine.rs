@@ -144,6 +144,7 @@ impl VideoEngine {
             height: frame.height,
             bytes: jpeg.len(),
             seq: frame.seq,
+            jpeg,
         })
     }
 

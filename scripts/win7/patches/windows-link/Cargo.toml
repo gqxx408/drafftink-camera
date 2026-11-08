@@ -1,0 +1,27 @@
+# Win7 兼容版 windows-link（[patch.crates-io] 用，仅由 scripts/win7/build-win7.bat 注入）
+#
+# 版本号必须与被替换的 crate 一致：windows-core 0.62.2 / windows-sys 0.61.2 /
+# windows-result 0.4.1 都要求 windows-link ^0.2.1。
+#
+# 这不是「自制 combase.dll」，也不是「伪造 API set 映射」：
+# 它只是在编译期把 link! 宏展开出的 raw-dylib 导入名从 combase.dll 改回 ole32.dll，
+# 不产生任何随包分发的 DLL，不碰加载器，不写注册表/SxS manifest。
+
+[package]
+name = "windows-link"
+version = "0.2.1"
+edition = "2021"
+rust-version = "1.71"
+description = "Linking for Windows (Win7 compat: combase.dll -> ole32.dll link input)"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[lib]
+name = "windows_link"
+path = "src/lib.rs"
+
+[lints.rust]
+missing_unsafe_on_extern = "allow"
+
+# 独立 crate，不并入根 workspace（避免被 cargo 当成 workspace member）
+[workspace]

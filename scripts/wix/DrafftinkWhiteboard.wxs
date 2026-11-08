@@ -41,7 +41,7 @@
              Platform="x64" Languages="2052" SummaryCodepage="936" />
 
     <!-- 同 UpgradeCode、不同 VERSION 的版本：高版覆盖低版；低版不让覆盖高版 -->
-    <MajorUpgrade DowngradeErrorMessage="已安装更高版本的 $(var.ProductName)，请先卸载。" />
+    <MajorUpgrade DowngradeErrorMessage="!(loc.DowngradeMessage)" />
     <MediaTemplate EmbedCab="yes" />
 
     <!-- 控制面板 / 卸载入口 -->
@@ -69,8 +69,8 @@
       <Directory Id="DesktopFolder" />
     </Directory>
 
-    <ComponentGroup Id="AppComponents" Directory="INSTALLFOLDER">
-      <Component Id="MainExeComponent" Guid="*">
+    <ComponentGroup Id="AppComponents">
+      <Component Id="MainExeComponent" Guid="*" Directory="INSTALLFOLDER">
         <File Id="MainExeFile" Source="$(var.BIN_DIR)\$(var.MainExe)" KeyPath="yes" />
       </Component>
 

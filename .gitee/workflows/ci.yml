@@ -203,10 +203,11 @@ jobs:
         displayName: "发布到 Gitee Release"
         releaseName: "Drafftink Whiteboard v.${GITEE_PIPELINE_BUILD_NUMBER}"
         description: |
-          ## XiVo Whiteboard 自动发版
+          ## Drafftink Whiteboard 自动发版
           - Fedora 44 原生包（RPM/AppImage）
           - Windows 10/11 安装包
-          - Windows 7 兼容包（WebView2 109 内置）
+          - Windows 7 兼容包
+          - Win7 版附带微软官方 UCRT 运行库组件（随程序目录部署）
         tagName: "v.${GITEE_PIPELINE_BUILD_NUMBER}"
         upstreamArtifact:
           - LINUX_RELEASE

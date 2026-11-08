@@ -8,11 +8,14 @@ import BottomToolbar from './components/BottomToolbar.vue'
 import ToastHost from './components/ToastHost.vue'
 import { useDocCam } from './lib/useDocCam'
 import { useVideoEngine } from './lib/useVideoEngine'
+import { useBoard } from './lib/board'
 import type Whiteboard from './components/Whiteboard.vue'
 
 const store = useDocCam()
+/** M1.5 融合主干：主白板元素状态（拍照入白板），与 video 链路组合 */
+const boardStore = useBoard()
 /** video-engine 新链路（v0.2/v0.3）：台账 + WebGL 预览 + video 拍照，与旧链路并存 */
-const videoStore = useVideoEngine()
+const videoStore = useVideoEngine(boardStore)
 
 /** 当前打开的弹窗（批注/设置互斥；点击画面区关闭） */
 const openMenu = ref<'annotation' | 'settings' | null>(null)
@@ -32,7 +35,8 @@ function setTool(mode: 'move' | 'pen' | 'eraser') {
 }
 
 function onUndo() {
-  whiteboardRef.value?.undo()
+  // 先撤白板元素（连拍一步撤），无元素可撤再撤批注笔画
+  if (!boardStore.undo()) whiteboardRef.value?.undo()
 }
 </script>
 
@@ -42,6 +46,7 @@ function onUndo() {
     <CameraView
       :store="store"
       :video-store="videoStore"
+      :board-store="boardStore"
       :board-mode="store.toolMode.value"
       :board-color="store.annotationColor.value"
       :board-width="store.annotationWidth.value"

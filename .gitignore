@@ -32,6 +32,10 @@ webview2-fixed/
 /releases/
 SHA256SUMS
 
+# Win7 链接输入 patch crate：它是独立 workspace，cargo 会在其目录生成自己的 Cargo.lock，
+# 属构建副产物，不入库（根 Cargo.lock 由 scripts/win7/build-win7.bat 备份/恢复，必须保持 registry 版）
+scripts/win7/patches/windows-link/Cargo.lock
+
 # 本地归档暂存（WebView2 109 运行时 CAB、安装包等，均不进 Git）
 /archive/
 scripts/out/

@@ -2,16 +2,18 @@
 /**
  * 白板画布 v2：全屏批注层（覆盖在预览画面之上）。
  *
- * - strokes 栈：每笔记录 { color, width, points }，重绘/撤销/橡皮全走栈
- * - 工具模式（props.mode）：move=透传（无笔迹）；pen=批注；eraser=点线命中删除
+ * - strokes 栈：每笔记录 { type, color, width, points }，重绘/撤销全走栈
+ * - 工具模式（props.mode）：move=透传（无笔迹）；pen=批注；eraser=像素级擦除
+ * - 橡皮像素级：globalCompositeOperation='destination-out' 真擦画布像素（不删整笔）；
+ *   橡皮笔迹作为 eraser 类型笔画入栈，可随撤销整笔回退（撤销橡皮=恢复被擦内容）
  * - dpr 适配：坐标存 CSS 像素，绘制时按 devicePixelRatio 缩放，高分屏笔迹清晰
- * - 橡皮命中：点到线段距离 <= max(10, width/2 + 6) 删除整笔（希沃大屏手感）
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 export type BoardMode = 'move' | 'pen' | 'eraser'
 
 interface Stroke {
+  type: 'pen' | 'eraser'
   color: string
   width: number
   points: [number, number][]
@@ -66,7 +68,9 @@ function redraw() {
   ctx.scale(dpr, dpr)
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
+  // 1) 先画所有 pen 笔画（实色）
   for (const s of strokes.value) {
+    if (s.type !== 'pen') continue
     if (s.points.length < 2) continue
     ctx.strokeStyle = s.color
     ctx.lineWidth = s.width
@@ -75,6 +79,25 @@ function redraw() {
     for (const [x, y] of s.points.slice(1)) ctx.lineTo(x, y)
     ctx.stroke()
   }
+  // 2) 再画所有 eraser 笔画：destination-out 真擦像素（像素级擦除）
+  ctx.globalCompositeOperation = 'destination-out'
+  ctx.strokeStyle = '#000'
+  ctx.fillStyle = '#000'
+  for (const s of strokes.value) {
+    if (s.type !== 'eraser') continue
+    ctx.lineWidth = s.width
+    ctx.beginPath()
+    if (s.points.length < 2) {
+      const [x, y] = s.points[0]!
+      ctx.arc(x, y, Math.max(1, s.width / 2), 0, Math.PI * 2)
+      ctx.fill()
+      continue
+    }
+    ctx.moveTo(s.points[0]![0], s.points[0]![1])
+    for (const [x, y] of s.points.slice(1)) ctx.lineTo(x, y)
+    ctx.stroke()
+  }
+  ctx.globalCompositeOperation = 'source-over'
 }
 
 function pos(e: PointerEvent): [number, number] {
@@ -82,28 +105,7 @@ function pos(e: PointerEvent): [number, number] {
   return [e.clientX - rect.left, e.clientY - rect.top]
 }
 
-function distToSeg(p: [number, number], a: [number, number], b: [number, number]): number {
-  const [px, py] = p
-  const [ax, ay] = a
-  const [bx, by] = b
-  const dx = bx - ax
-  const dy = by - ay
-  const len2 = dx * dx + dy * dy
-  let t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2
-  t = Math.max(0, Math.min(1, t))
-  const cx = ax + t * dx
-  const cy = ay + t * dy
-  return Math.hypot(px - cx, py - cy)
-}
-
-function eraseAt(p: [number, number]) {
-  const threshold = Math.max(10, props.width / 2 + 6)
-  const before = strokes.value.length
-  strokes.value = strokes.value.filter(
-    (s) => !s.points.some((pt, i) => i > 0 && distToSeg(p, s.points[i - 1]!, pt) <= threshold),
-  )
-  if (strokes.value.length !== before) redraw()
-}
+// 橡皮改为像素级 destination-out（见 onDown / onMove / redraw），不再做整笔命中删除
 
 function onDown(e: PointerEvent) {
   if (!active.value) return
@@ -111,10 +113,22 @@ function onDown(e: PointerEvent) {
   canvasRef.value?.setPointerCapture(e.pointerId)
   const p = pos(e)
   if (props.mode === 'eraser') {
-    eraseAt(p)
+    // 像素级擦除：destination-out 把首点处像素真擦掉（alpha 清零）
+    const ctx = ctx2d()
+    if (ctx) {
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.fillStyle = '#000'
+      ctx.beginPath()
+      ctx.arc(p[0], p[1], Math.max(1, props.width / 2), 0, Math.PI * 2)
+      ctx.fill()
+      ctx.restore()
+    }
+    current = { type: 'eraser', color: '', width: props.width, points: [p] }
+    strokes.value.push(current)
     return
   }
-  current = { color: props.color, width: props.width, points: [p] }
+  current = { type: 'pen', color: props.color, width: props.width, points: [p] }
   strokes.value.push(current)
 }
 
@@ -122,7 +136,24 @@ function onMove(e: PointerEvent) {
   if (!drawing) return
   const p = pos(e)
   if (props.mode === 'eraser') {
-    eraseAt(p)
+    if (!current) return
+    // 像素级擦除：destination-out 把经过的像素真擦掉（增量画最后一段）
+    const ctx = ctx2d()
+    if (ctx) {
+      const n = current.points.length
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.strokeStyle = '#000'
+      ctx.lineWidth = current.width
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      ctx.moveTo(current.points[n - 1]![0], current.points[n - 1]![1])
+      ctx.lineTo(p[0], p[1])
+      ctx.stroke()
+      ctx.restore()
+    }
+    current.points.push(p)
     return
   }
   if (!current) return

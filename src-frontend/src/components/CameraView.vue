@@ -9,17 +9,22 @@
 import { computed, onMounted, ref, watch, type PropType } from 'vue'
 import { Camera } from 'lucide-vue-next'
 import Whiteboard from './Whiteboard.vue'
+import WhiteboardCanvas from './WhiteboardCanvas.vue'
 import type { BoardMode } from './Whiteboard.vue'
 import type { DocCamStore } from '../lib/useDocCam'
 import type { VideoEngineStore } from '../lib/useVideoEngine'
+import type { BoardStore } from '../lib/board'
 
 const props = defineProps({
   store: { type: Object as PropType<DocCamStore>, required: true },
   videoStore: { type: Object as PropType<VideoEngineStore>, required: true },
+  boardStore: { type: Object as PropType<BoardStore>, required: true },
   boardMode: { type: String as PropType<BoardMode>, required: true },
   boardColor: { type: String, required: true },
   boardWidth: { type: Number, required: true },
 })
+
+const boardPictures = computed(() => props.boardStore.pictures.value)
 
 const preview = computed(() => props.store.preview.value)
 const frameUrl = computed(() => props.store.frameUrl.value)
@@ -169,6 +174,9 @@ function fitReset() {
         class="frame video-canvas"
       />
     </div>
+
+    <!-- 主白板画布（M1.5 融合主干：拍照入白板，z-index:8 在视频与批注之间） -->
+    <WhiteboardCanvas :pictures="boardPictures" />
 
     <!-- 批注覆盖层 -->
     <Whiteboard
