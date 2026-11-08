@@ -25,6 +25,13 @@ export interface BoardStore {
   genericCount: Ref<number>
   /** 通用网格列数 */
   genericCols: number
+  /** 是否有可撤销的元素（响应式，驱动工具栏撤销按钮的禁用态） */
+  canUndo: Ref<boolean>
+  /**
+   * 最近一次加入元素的时刻（ms 时间戳，0 = 从未）。
+   * 与白板笔画的 lastAt 比较，决定「撤销最近一步」该撤图片还是撤笔画。
+   */
+  lastCaptureAt: Ref<number>
   /**
    * 把一次拍照加入白板：按 tag 路由到网格槽位。
    * coalesceMs 内的连续拍照（连拍）合并为同一步撤销（连拍一步撤）。
@@ -44,6 +51,11 @@ export function useBoard(): BoardStore {
   // 撤销栈：每项是一次撤销步骤包含的 picture id（连拍合并为一项）
   const undoStack: string[][] = []
   let lastPushAt = 0
+  // 撤销栈是非响应式数组，用 ref 镜像深度供模板/计算属性读取
+  const undoDepth = ref(0)
+  const canUndo = ref(false)
+  // 最近一次加入图片的时刻（与白板笔画时间戳比较，决定撤销优先级）
+  const lastCaptureAt = ref(0)
 
   function routeSlot(tag: PictureTag): { row: number; col: number } {
     if (tag === 'camera') {
@@ -85,11 +97,16 @@ export function useBoard(): BoardStore {
       undoStack.push([pic.id])
       lastPushAt = now
     }
+    undoDepth.value = undoStack.length
+    canUndo.value = undoDepth.value > 0
+    lastCaptureAt.value = now
     return pic
   }
 
   function undo(): boolean {
     const step = undoStack.pop()
+    undoDepth.value = undoStack.length
+    canUndo.value = undoDepth.value > 0
     if (!step || step.length === 0) return false
     const remove = new Set(step)
     pictures.value = pictures.value.filter((p) => !remove.has(p.id))
@@ -99,11 +116,24 @@ export function useBoard(): BoardStore {
   function clearAll(): void {
     pictures.value = []
     undoStack.length = 0
+    undoDepth.value = 0
+    canUndo.value = false
+    lastCaptureAt.value = 0
     cameraSlot.value = 0
     genericCount.value = 0
   }
 
-  return { pictures, cameraSlot, genericCount, genericCols, addCapture, undo, clearAll }
+  return {
+    pictures,
+    cameraSlot,
+    genericCount,
+    genericCols,
+    canUndo,
+    lastCaptureAt,
+    addCapture,
+    undo,
+    clearAll,
+  }
 }
 
 export type BoardStoreType = ReturnType<typeof useBoard>

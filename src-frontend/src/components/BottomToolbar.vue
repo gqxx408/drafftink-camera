@@ -8,14 +8,22 @@ import { Hand, PenTool, Eraser, Undo2, Camera, Lightbulb, Settings } from 'lucid
 import type { DocCamStore, ToolMode } from '../lib/useDocCam'
 import type { VideoEngineStore } from '../lib/useVideoEngine'
 import AnnotationPopup from './AnnotationPopup.vue'
+import EraserPopup from './EraserPopup.vue'
 import SettingsPopup from './SettingsPopup.vue'
 
 const props = defineProps({
   store: { type: Object as PropType<DocCamStore>, required: true },
   /** video-engine 状态中心（台账面板用，v0.3） */
   videoStore: { type: Object as PropType<VideoEngineStore>, required: true },
-  /** 弹窗控制：'annotation' | 'settings' | null（由 App 统一管理互斥） */
-  openMenu: { type: String as PropType<'annotation' | 'settings' | null>, default: null },
+  /** 弹窗控制：由 App 统一管理互斥（null = 无弹窗） */
+  openMenu: {
+    type: String as PropType<
+      'annotation' | 'settings' | 'eraser-size' | 'eraser-clear' | null
+    >,
+    default: null,
+  },
+  /** 是否存在可撤销的内容（拍照元素或批注笔画） */
+  canUndo: { type: Boolean, default: false },
 })
 
 const emit = defineEmits<{
@@ -23,6 +31,12 @@ const emit = defineEmits<{
   (e: 'toggle-menu', menu: 'annotation' | 'settings'): void
   (e: 'snapshot'): void
   (e: 'undo'): void
+  /** 橡皮按钮单击：打开大小选择菜单 */
+  (e: 'eraser-click'): void
+  /** 橡皮按钮长按：打开清除全部笔迹菜单 */
+  (e: 'eraser-longpress'): void
+  /** 确认清除全部笔迹 */
+  (e: 'clear-strokes'): void
 }>()
 
 const store = props.store
@@ -30,9 +44,56 @@ const store = props.store
 const toolMode = computed(() => store.toolMode.value)
 const lightOn = computed(() => store.status.value?.lightOn === true)
 
-function pickTool(mode: ToolMode) {
-  // 点击已激活的工具 = 切回移动
-  emit('set-tool', toolMode.value === mode ? 'move' : mode)
+// ── 橡皮按钮：单击 / 长按 区分 ──────────────────────────────────────
+/** 长按阈值（ms）：超过即判为长按 → 打开「清除全部笔迹」菜单 */
+const LONG_PRESS_MS = 500
+/** 长按判定允许的指针位移（px）：超过说明用户在拖动按钮，不算长按 */
+const LONG_PRESS_SLOP = 8
+
+let pressTimer: number | null = null
+let longPressed = false
+let pressCancelled = false
+let pressX = 0
+let pressY = 0
+
+function cancelPress(): void {
+  if (pressTimer !== null) {
+    window.clearTimeout(pressTimer)
+    pressTimer = null
+  }
+}
+
+function onEraserDown(e: PointerEvent): void {
+  cancelPress()
+  longPressed = false
+  pressCancelled = false
+  pressX = e.clientX
+  pressY = e.clientY
+  pressTimer = window.setTimeout(() => {
+    pressTimer = null
+    longPressed = true
+    // 轻震动反馈（浏览器/设备不支持时静默忽略）
+    navigator.vibrate?.(30)
+    emit('eraser-longpress')
+  }, LONG_PRESS_MS)
+}
+
+function onEraserMove(e: PointerEvent): void {
+  if (pressTimer === null) return
+  if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > LONG_PRESS_SLOP) cancelPress()
+}
+
+function onEraserUp(): void {
+  cancelPress()
+  if (longPressed) return // 长按已处理，不再触发单击
+  if (pressCancelled) return // 按下后移出按钮：意图不明，不作反应
+  emit('eraser-click')
+}
+
+function onEraserCancel(): void {
+  cancelPress()
+  pressCancelled = true
+  longPressed = false
 }
 </script>
 
@@ -72,19 +133,47 @@ function pickTool(mode: ToolMode) {
         />
       </div>
 
-      <!-- 橡皮 -->
-      <button
-        class="toolbar-btn"
-        :class="{ active: toolMode === 'eraser' }"
-        type="button"
-        @click="pickTool('eraser')"
-      >
-        <span class="icon"><Eraser class="icon-svg" /></span>
-        <span class="label">橡皮</span>
-      </button>
+      <!-- 橡皮：单击选大小，长按清除全部笔迹 -->
+      <div class="btn-wrapper">
+        <button
+          class="toolbar-btn"
+          :class="{
+            active: toolMode === 'eraser' || openMenu === 'eraser-size' || openMenu === 'eraser-clear',
+          }"
+          type="button"
+          title="橡皮：单击选择大小，长按清除全部笔迹"
+          @pointerdown="onEraserDown"
+          @pointermove="onEraserMove"
+          @pointerup="onEraserUp"
+          @pointerleave="onEraserCancel"
+          @pointercancel="onEraserCancel"
+        >
+          <span class="icon"><Eraser class="icon-svg" /></span>
+          <span class="label">橡皮</span>
+        </button>
+
+        <EraserPopup
+          v-if="openMenu === 'eraser-size'"
+          mode="size"
+          :size="store.eraserSize.value"
+          @pick-size="(s: number) => (store.eraserSize.value = s)"
+        />
+        <EraserPopup
+          v-else-if="openMenu === 'eraser-clear'"
+          mode="clear"
+          :size="store.eraserSize.value"
+          @clear-all="emit('clear-strokes')"
+        />
+      </div>
 
       <!-- 撤销 -->
-      <button class="toolbar-btn" type="button" title="撤销上一笔" @click="emit('undo')">
+      <button
+        class="toolbar-btn"
+        type="button"
+        title="撤销上一步"
+        :disabled="!canUndo"
+        @click="emit('undo')"
+      >
         <span class="icon"><Undo2 class="icon-svg" /></span>
         <span class="label">撤销</span>
       </button>

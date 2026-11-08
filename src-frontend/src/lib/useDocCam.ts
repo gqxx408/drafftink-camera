@@ -51,6 +51,12 @@ export function useDocCam() {
   const annotationColor = ref('#ef4444')
   /** 批注粗细（细 3 / 中 6 / 粗 12） */
   const annotationWidth = ref(6)
+  /**
+   * 橡皮直径（px）：**独立于笔触粗细**。
+   * 笔触 3/6/12 是线条宽度，橡皮是覆盖面积，量纲不同，故分开设。
+   * 档位 12 / 24 / 40 / 64（见 EraserPopup）。
+   */
+  const eraserSize = ref(24)
 
   let unlistenFrame: (() => void) | null = null
   let unlistenCameras: (() => void) | null = null
@@ -250,6 +256,7 @@ export function useDocCam() {
     toolMode,
     annotationColor,
     annotationWidth,
+    eraserSize,
     RESOLUTIONS,
     // 动作
     refreshAll,

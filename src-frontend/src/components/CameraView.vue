@@ -22,7 +22,17 @@ const props = defineProps({
   boardMode: { type: String as PropType<BoardMode>, required: true },
   boardColor: { type: String, required: true },
   boardWidth: { type: Number, required: true },
+  /** 橡皮直径（px）：独立于笔触粗细 */
+  eraserSize: { type: Number, required: true },
 })
+
+const emit = defineEmits<{
+  /**
+   * 批注笔画栈变化上报（撤销按钮禁用态 + 与图片时间戳比较决定撤销优先级）。
+   * 必须走事件：expose 会把 ref 解包成快照值，父组件拿不到响应式更新。
+   */
+  (e: 'stroke-change', state: { canUndo: boolean; lastAt: number }): void
+}>()
 
 const boardPictures = computed(() => props.boardStore.pictures.value)
 
@@ -115,6 +125,29 @@ function onStagePointerUp(e: PointerEvent) {
   videoStage.value?.releasePointerCapture(e.pointerId)
 }
 
+// ── 白板批注层 ────────────────────────────────────────────────────
+// App 需要命令式地撤销/清除笔画：Whiteboard 用 defineExpose 暴露方法，
+// 这里持 ref 并转发。（此前 App 侧的 whiteboardRef 从未挂到组件上，
+//   导致 onUndo 里 whiteboardRef.value?.undo() 恒为 no-op，笔画撤销完全失效。）
+const whiteboardRef = ref<InstanceType<typeof Whiteboard> | null>(null)
+
+/** 撤销最后一笔批注 */
+function undoStroke(): boolean {
+  return whiteboardRef.value?.undo() ?? false
+}
+
+/** 清除全部批注笔迹 */
+function clearStrokes(): void {
+  whiteboardRef.value?.clearAll()
+}
+
+/** 转发白板笔画栈变化（模板里不能写 TS 类型注解，故在 script 内转发） */
+function onStrokeChange(s: { canUndo: boolean; lastAt: number }) {
+  emit('stroke-change', s)
+}
+
+defineExpose({ undoStroke, clearStrokes })
+
 function zoomIn() {
   props.videoStore.zoomBy(1.25)
 }
@@ -180,9 +213,12 @@ function fitReset() {
 
     <!-- 批注覆盖层 -->
     <Whiteboard
+      ref="whiteboardRef"
       :mode="boardMode"
       :color="boardColor"
       :width="boardWidth"
+      :eraser-size="eraserSize"
+      @change="onStrokeChange"
     />
 
     <!-- 右上角状态徽标 -->

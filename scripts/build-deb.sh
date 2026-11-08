@@ -51,6 +51,29 @@ echo "=== 构建 Debian 13 .deb: Drafftink Whiteboard $VERSION ==="
 echo "    host : $(uname -sr)"
 echo "    glibc: ${GLIBC_VER:-unknown}"
 
+# --- 0) 把 Rust 工具链引入 PATH ---
+# 非登录 / 非交互 shell 不读 ~/.cargo/env，cargo 常不在 PATH 上。表现是
+# tauri CLI 去 spawn `cargo metadata` 时报：
+#   failed to run command cargo metadata --no-deps --format-version 1:
+#   No such file or directory (os error 2)
+# 这不是 tauri 的 bug，是 cargo 根本没被找到。故此处主动 source。
+if ! command -v cargo >/dev/null 2>&1; then
+  for f in "$HOME/.cargo/env" /root/.cargo/env; do
+    if [ -f "$f" ]; then
+      # shellcheck disable=SC1090
+      . "$f"
+      break
+    fi
+  done
+fi
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "[ERROR] 未找到 cargo，无法构建。" >&2
+  echo "        已装 rustup：source \$HOME/.cargo/env 后重跑本脚本" >&2
+  echo "        未装 rustup：curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2
+  exit 1
+fi
+echo "    cargo: $(cargo --version 2>/dev/null)"
+
 # --- 1) 断言目标系统为 Debian 13 ---
 if [ -r /etc/os-release ]; then
   # 仅在当前 shell 读取该文件定义的变量（避免污染）

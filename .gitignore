@@ -39,3 +39,6 @@ scripts/win7/patches/windows-link/Cargo.lock
 # 本地归档暂存（WebView2 109 运行时 CAB、安装包等，均不进 Git）
 /archive/
 scripts/out/
+
+# UI 验证产物（Edge headless 截图等，体积大且可重新生成；验证脚本另存 .workbuddy/tmp/）
+.workbuddy/tmp-ui-check/

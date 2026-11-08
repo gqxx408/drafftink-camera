@@ -8,7 +8,7 @@
  *   橡皮笔迹作为 eraser 类型笔画入栈，可随撤销整笔回退（撤销橡皮=恢复被擦内容）
  * - dpr 适配：坐标存 CSS 像素，绘制时按 devicePixelRatio 缩放，高分屏笔迹清晰
  */
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 export type BoardMode = 'move' | 'pen' | 'eraser'
 
@@ -19,18 +19,60 @@ interface Stroke {
   points: [number, number][]
 }
 
+/**
+ * 撤销操作条目。
+ * 之所以不直接用「笔画栈」当撤销栈：清除全部笔迹是一次**可撤销**的操作，
+ * 它需要在撤销时整体恢复清除前的画面，故必须连快照一起存。
+ */
+type Op =
+  | { kind: 'stroke' }
+  | { kind: 'clear'; snapshot: Stroke[] }
+
+function cloneStroke(s: Stroke): Stroke {
+  return {
+    type: s.type,
+    color: s.color,
+    width: s.width,
+    points: s.points.map((p) => [p[0], p[1]] as [number, number]),
+  }
+}
+
 const props = defineProps<{
   mode: BoardMode
   color: string
   width: number
+  /** 橡皮直径（px）：与笔触粗细独立，橡皮是覆盖面积、笔触是线条宽度 */
+  eraserSize: number
+}>()
+
+const emit = defineEmits<{
+  /**
+   * 笔画栈变化上报。
+   * 走事件而不是 expose 里的 ref：expose 会把 ref 解包成快照值（不响应式），
+   * 无法驱动「撤销按钮禁用态」，也无法与图片时间戳比较后触发重算。
+   */
+  (e: 'change', state: { canUndo: boolean; lastAt: number }): void
 }>()
 
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const strokes = ref<Stroke[]>([])
+/** 撤销操作栈（clear 分支带清除前的快照） */
+const ops: Op[] = []
 
 let drawing = false
 let current: Stroke | null = null
 let dpr = 1
+
+/** 最近一笔笔画的时刻（ms；0 = 尚无笔画） */
+const lastAt = ref(0)
+
+/** 橡皮光标：跟随指针的圆，指示当前擦除半径 */
+const cursor = reactive({ x: 0, y: 0, visible: false })
+
+function emitChange() {
+  // 可撤销性看操作栈：清空后 strokes 为空，但「清除」这一步仍可撤销
+  emit('change', { canUndo: ops.length > 0, lastAt: lastAt.value })
+}
 
 const active = computed(() => props.mode !== 'move')
 
@@ -105,6 +147,24 @@ function pos(e: PointerEvent): [number, number] {
   return [e.clientX - rect.left, e.clientY - rect.top]
 }
 
+/**
+ * 更新橡皮光标位置。
+ * 坐标相对 canvas 的父容器（画面区），与光标 div 的 absolute 定位上下文一致。
+ */
+function updateCursor(e: PointerEvent): void {
+  const c = canvasRef.value
+  const host = c?.parentElement
+  if (!c || !host) return
+  const hr = host.getBoundingClientRect()
+  cursor.x = e.clientX - hr.left
+  cursor.y = e.clientY - hr.top
+  cursor.visible = true
+}
+
+function onLeave(): void {
+  cursor.visible = false
+}
+
 // 橡皮改为像素级 destination-out（见 onDown / onMove / redraw），不再做整笔命中删除
 
 function onDown(e: PointerEvent) {
@@ -112,6 +172,7 @@ function onDown(e: PointerEvent) {
   drawing = true
   canvasRef.value?.setPointerCapture(e.pointerId)
   const p = pos(e)
+  updateCursor(e)
   if (props.mode === 'eraser') {
     // 像素级擦除：destination-out 把首点处像素真擦掉（alpha 清零）
     const ctx = ctx2d()
@@ -120,19 +181,27 @@ function onDown(e: PointerEvent) {
       ctx.globalCompositeOperation = 'destination-out'
       ctx.fillStyle = '#000'
       ctx.beginPath()
-      ctx.arc(p[0], p[1], Math.max(1, props.width / 2), 0, Math.PI * 2)
+      ctx.arc(p[0], p[1], Math.max(1, props.eraserSize / 2), 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
     }
-    current = { type: 'eraser', color: '', width: props.width, points: [p] }
+    current = { type: 'eraser', color: '', width: props.eraserSize, points: [p] }
     strokes.value.push(current)
+    ops.push({ kind: 'stroke' })
+    lastAt.value = Date.now()
+    emitChange()
     return
   }
   current = { type: 'pen', color: props.color, width: props.width, points: [p] }
   strokes.value.push(current)
+  ops.push({ kind: 'stroke' })
+  lastAt.value = Date.now()
+  emitChange()
 }
 
 function onMove(e: PointerEvent) {
+  // 光标跟随：悬停（未落笔）时也要更新，否则看不到当前橡皮大小
+  updateCursor(e)
   if (!drawing) return
   const p = pos(e)
   if (props.mode === 'eraser') {
@@ -179,16 +248,32 @@ function onUp() {
   current = null
 }
 
-/** 撤销最后一笔（BottomToolbar 调用） */
-function undo() {
-  if (!strokes.value.pop()) return
+/**
+ * 撤销上一步操作（由 App 经 CameraView 调用；返回是否真的撤掉一步）。
+ * 按操作栈回退：一笔一笔地撤；「清除全部」则整体恢复清除前的快照。
+ */
+function undo(): boolean {
+  const op = ops.pop()
+  if (!op) return false
+  if (op.kind === 'clear') {
+    strokes.value = op.snapshot.map(cloneStroke)
+  } else {
+    strokes.value.pop()
+  }
   redraw()
+  emitChange()
+  return true
 }
 
-/** 清空全部批注 */
+/**
+ * 清除全部批注笔迹（长按橡皮 → 滑块清除）。
+ * 作为一步可撤销操作：保存清除前快照，撤销时整体恢复。
+ */
 function clearAll() {
+  ops.push({ kind: 'clear', snapshot: strokes.value.map(cloneStroke) })
   strokes.value = []
   redraw()
+  emitChange()
 }
 
 defineExpose({ undo, clearAll })
@@ -222,6 +307,14 @@ watch(
   () => redraw(),
 )
 
+// 离开橡皮模式时收起光标
+watch(
+  () => props.mode,
+  (m) => {
+    if (m !== 'eraser') cursor.visible = false
+  },
+)
+
 defineOptions({ inheritAttrs: false })
 </script>
 
@@ -235,6 +328,20 @@ defineOptions({ inheritAttrs: false })
     @pointermove="onMove"
     @pointerup="onUp"
     @pointercancel="onUp"
+    @pointerleave="onLeave"
+  />
+
+  <!-- 橡皮光标：跟随指针的圆，指示当前擦除半径（不吃指针事件） -->
+  <div
+    v-if="mode === 'eraser'"
+    class="eraser-cursor"
+    :class="{ hidden: !cursor.visible }"
+    :style="{
+      left: `${cursor.x}px`,
+      top: `${cursor.y}px`,
+      width: `${eraserSize}px`,
+      height: `${eraserSize}px`,
+    }"
   />
 </template>
 
@@ -258,5 +365,24 @@ defineOptions({ inheritAttrs: false })
 
 .board.eraser {
   cursor: cell;
+}
+
+/* 橡皮光标：与 canvas 同级（absolute 相对画面区），指示当前擦除半径。
+   z-index 16：高于批注画布(15)，低于拍照闪白(20)与工具栏弹层(50)。 */
+.eraser-cursor {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+  z-index: 16;
+  transition: opacity 0.15s ease;
+}
+
+.eraser-cursor.hidden {
+  opacity: 0;
 }
 </style>
