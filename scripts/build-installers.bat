@@ -219,11 +219,18 @@ set "MANIFEST=%OUT_DIR%\manifest-%ARCH%.txt"
 set "EXE_SHA="
 for /f "skip=1 tokens=1" %%h in ('certutil -hashfile "%EXE%" SHA256') do if not "%%h"=="" if not defined EXE_SHA set "EXE_SHA=%%h"
 
+REM NOTE: wmic was removed from Win10/11, so it always fails here and leaves
+REM build_date empty. Use PowerShell Get-Date instead (ASCII comment on purpose:
+REM cmd parses this .bat with the OEM code page).
 set "BUILD_DATE="
-for /f "tokens=2 delims==" %%d in ('wmic os get localdatetime /value') do if not defined BUILD_DATE set "BUILD_DATE=%%d"
-if defined BUILD_DATE set "BUILD_DATE=%BUILD_DATE:~0,4%-%BUILD_DATE:~4,2%-%BUILD_DATE:~6,2%"
+for /f "usebackq delims=" %%d in (`powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd"`) do if not defined BUILD_DATE set "BUILD_DATE=%%d"
+if not defined BUILD_DATE set "BUILD_DATE=unknown"
 
-set "PICKUP_BASE=UNSET (set env DRAFFTINK_PICKUP_BASE to your archive / Gitee Release URL)"
+REM NOTE: keep parentheses out of this default value. The manifest is written by
+REM a ( ... ) > file block; an unescaped ')' inside it closes the block early and
+REM silently drops the output redirection, so the manifest never lands on disk.
+REM ASCII comment on purpose (cmd parses this .bat with the OEM code page).
+set "PICKUP_BASE=UNSET - set env DRAFFTINK_PICKUP_BASE to your archive or Gitee Release URL"
 if defined DRAFFTINK_PICKUP_BASE set "PICKUP_BASE=%DRAFFTINK_PICKUP_BASE%"
 
 echo ============================================================
