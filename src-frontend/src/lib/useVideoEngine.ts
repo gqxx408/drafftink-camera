@@ -113,6 +113,39 @@ export function useVideoEngine(board?: BoardStore) {
     viewPanY.value = 0
   }
 
+  // ── 画面处理：旋转 / 镜像 / 降噪（GPU 侧，v0.4 新增）──────────────
+  // 旋转与镜像的事实来源是 Rust AppState.geometry（软件几何，文档 §7），
+  // 拍照落盘也走同一套 ⇒ 预览与落盘照片一致。
+  // 降噪是纯显示增强，GPU 侧保边滤波，不影响落盘原图。
+
+  /** 旋转角 0/90/180/270（顺时针） */
+  const rotateDeg = ref(0)
+  /** 水平镜像 */
+  const mirrorOn = ref(false)
+  /** 降噪强度 0..1（0 = 关闭） */
+  const denoiseStrength = ref(0)
+
+  /** 降噪档位：关 / 弱 / 中 / 强 */
+  const DENOISE_LEVELS = [
+    { value: 0, label: '关闭' },
+    { value: 0.4, label: '弱' },
+    { value: 0.7, label: '中' },
+    { value: 1.0, label: '强' },
+  ] as const
+
+  /** 应用画面几何到渲染层 */
+  function setGeometry(deg: number, mirror: boolean): void {
+    rotateDeg.value = deg
+    mirrorOn.value = mirror
+    gl?.setGeometry(deg, mirror)
+  }
+
+  /** 应用降噪强度到渲染层 */
+  function setDenoise(strength: number): void {
+    denoiseStrength.value = strength
+    gl?.setDenoise(strength)
+  }
+
   // ── 渲染绑定：Canvas + FrameReceiver ──────────────────────────────
 
   let gl: GlBackground | null = null
@@ -147,6 +180,9 @@ export function useVideoEngine(board?: BoardStore) {
       return
     }
     gl = new GlBackground(el)
+    // 画布可能晚于状态变化才挂载（如组件重建），补设当前几何与降噪
+    gl.setGeometry(rotateDeg.value, mirrorOn.value)
+    gl.setDenoise(denoiseStrength.value)
   }
 
   /** CameraView 挂载 .video-stage 包裹层后调用（供锚点缩放取尺寸）。 */
@@ -402,6 +438,13 @@ export function useVideoEngine(board?: BoardStore) {
     zoomBy,
     panBy,
     resetView,
+    // 画面处理：旋转 / 镜像 / 降噪
+    rotateDeg,
+    mirrorOn,
+    denoiseStrength,
+    DENOISE_LEVELS,
+    setGeometry,
+    setDenoise,
     refreshAll,
     refreshDevices,
     rescan,

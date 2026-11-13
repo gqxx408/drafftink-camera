@@ -3,11 +3,13 @@ setlocal
 REM =====================================================================
 REM  Drafftink Whiteboard installer build (NSIS only; WiX/MSI retired)
 REM  Builds -setup.exe from a precompiled cargo release exe.
-REM  Two platforms (win7 / win10) share this script; BIN_DIR selects binary.
+REM  Win7 ONLY. Win10/11 uses Tauri's own NSIS bundler with system Evergreen
+REM  (offlineInstaller); this script bundles the 109 fixed runtime and must NOT
+REM  be used for the Win10 package.
 REM
 REM  Usage:
 REM    build-installers.bat <ARCH> <BIN_DIR> [WEBVIEW_DIR] [VERSION] [ARCHIVE_DIR] [VCREDIST] [UCRT_DIR]
-REM      ARCH         win7 or win10 (used only for the output filename)
+REM      ARCH         win7 only; Win10 must use the Tauri NSIS bundler
 REM      BIN_DIR      cargo target dir, e.g.
 REM                     ..\src-tauri\target\x86_64-win7-windows-msvc\release
 REM      WEBVIEW_DIR  Optional. Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64 dir.
@@ -42,6 +44,22 @@ if not "%~5"=="" set "ARCHIVE_DIR=%~f5"
 
 if "%ARCH%"=="" goto :usage
 if "%BIN_DIR%"=="" goto :usage
+
+REM ---- Guard: Win10 must not be built with this script. -------------------
+REM It always bundles the WebView2 109 fixed runtime (see the NSIS template),
+REM which contradicts the Win10 policy: system Evergreen, nothing bundled.
+REM ASCII text only: cmd parses .bat with the OEM code page.
+if "%ARCH%"=="win10" (
+  echo [ERROR] Win10 package must NOT use this script.
+  echo         This script bundles the WebView2 109 fixed runtime, while Win10
+  echo         uses the system Evergreen runtime with offlineInstaller fallback.
+  echo(
+  echo         Build it with Tauri's NSIS bundler instead:
+  echo           cd src-tauri
+  echo           cargo tauri build --bundles nsis
+  echo         Output: target\release\bundle\nsis\*-setup.exe
+  exit /b 1
+)
 
 set "MAIN_EXE=drafftink-whiteboard.exe"
 if not exist "%BIN_DIR%\%MAIN_EXE%" (
@@ -260,7 +278,8 @@ goto :eof
 
 :usage
 echo Usage: build-installers.bat ^<ARCH^> ^<BIN_DIR^> [WEBVIEW_DIR] [VERSION] [ARCHIVE_DIR] [VCREDIST] [UCRT_DIR]
-echo   ARCH        = win7 or win10
+echo   ARCH        = win7 only
+echo                 Win10: cd src-tauri, then cargo tauri build --bundles nsis
 echo   BIN_DIR     = cargo target dir, e.g. ..\src-tauri\target\x86_64-win7-windows-msvc\release
 echo   WEBVIEW_DIR = Microsoft.WebView2.FixedVersionRuntime.109.0.1518.78.x64 dir (optional)
 echo   VERSION     = default 0.1.0

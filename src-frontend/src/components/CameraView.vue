@@ -100,6 +100,19 @@ function onWheel(e: WheelEvent) {
   props.videoStore.zoomBy(factor, ax, ay)
 }
 
+// ── 软件几何 → 新引擎渲染层 ────────────────────────────────────────
+// 旋转/镜像的事实来源是 Rust AppState.geometry（文档 §7），拍照落盘走同一套。
+// 旧 <img> 预览用 CSS transform，新引擎 canvas 用 shader 像素级变换；
+// 两条路径消费同一个状态源，切换链路时角度不丢。
+watch(
+  () => {
+    const p = props.store.preview.value
+    return [p?.rotateDeg ?? 0, p?.mirror ?? false] as const
+  },
+  ([deg, mirror]) => props.videoStore.setGeometry(deg, mirror),
+  { immediate: true },
+)
+
 // 移动模式拖拽平移（仅在 boardMode === 'move' 时生效；其它模式由白板层捕获指针）
 let dragging = false
 let lastX = 0

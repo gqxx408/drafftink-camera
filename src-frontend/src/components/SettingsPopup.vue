@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * 设置弹出菜单（设计稿 settings-popup）：设备选择 / 分辨率 / 降噪 / 透视校正。
+ * 设置弹出菜单（设计稿 settings-popup）：设备选择 / 分辨率 / 旋转 / 降噪 / 透视校正。
  * - 设备：内置源 + 相机列表（热插拔刷新）
  * - 分辨率：映射能力矩阵三模式（text/fluency/photo）
- * - 降噪/透视校正：管线未实现，开关占位（disabled + 明示）
- * - 附加：旋转 90°（软件几何，设计稿无对应键位，收进设置）
+ * - 旋转：软件几何 90° 步进（Rust 单一事实来源；新引擎用 shader 像素级旋转，与落盘照片一致）
+ * - 降噪：GPU 保边滤波四档（关/弱/中/强），仅作用于实时预览，不改落盘原图
+ * - 透视校正：管线未实现，开关占位（disabled + 明示）
  */
 import { computed } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
@@ -41,6 +42,14 @@ const modeValue = computed(() =>
 function onModeChange(e: Event) {
   const v = (e.target as HTMLSelectElement).value
   if (v !== '__custom__') void store.applyMode(v)
+}
+
+/** 降噪当前档位（GPU 保边滤波强度） */
+const denoiseValue = computed(() => videoStore.denoiseStrength.value)
+
+function onDenoiseChange(e: Event) {
+  const v = Number((e.target as HTMLSelectElement).value)
+  videoStore.setDenoise(v)
 }
 </script>
 
@@ -86,11 +95,11 @@ function onModeChange(e: Event) {
       </div>
     </div>
 
-    <!-- 旋转（软件几何） -->
+    <!-- 旋转（软件几何，Rust 单一事实来源，落盘照片同角度） -->
     <div class="menu-item">
       <div class="menu-item-label">
         <span class="title">旋转</span>
-        <span class="desc">当前 {{ preview?.rotateDeg ?? 0 }}°</span>
+        <span class="desc">当前 {{ videoStore.rotateDeg.value }}°</span>
       </div>
       <button
         class="action-btn"
@@ -102,16 +111,24 @@ function onModeChange(e: Event) {
       </button>
     </div>
 
-    <!-- 降噪开关（待实现） -->
+    <!-- 降噪（GPU 保边滤波，仅作用于实时预览，不改落盘原图） -->
     <div class="menu-item">
       <div class="menu-item-label">
         <span class="title">降噪</span>
-        <span class="desc">待后续版本接入</span>
+        <span class="desc">抑制画面噪点，不影响原图</span>
       </div>
-      <label class="switch" :title="'待后续版本'">
-        <input type="checkbox" disabled />
-        <span class="switch-slider" />
-      </label>
+      <div class="custom-select">
+        <select :value="denoiseValue" @change="onDenoiseChange">
+          <option
+            v-for="l in videoStore.DENOISE_LEVELS"
+            :key="l.value"
+            :value="l.value"
+          >
+            {{ l.label }}
+          </option>
+        </select>
+        <span class="select-arrow"><ChevronDown class="w-4 h-4" /></span>
+      </div>
     </div>
 
     <!-- 透视校正开关（待实现） -->

@@ -75,7 +75,11 @@ jobs:
               - out/linux/*
 
   # =========================================================
-  # 2. Windows 10/11（msvc 标准包）
+  # 2. Windows 10/11（stable 主力：系统 Evergreen）
+  #    - 不内置 WebView2 109（109 是 Win7 专属固定运行时）
+  #    - offlineInstaller：把 Evergreen 离线安装器打进包，断网机房也能装
+  #    - --bundles nsis 显式指定：bundle.targets 只列了 Linux 包(deb/rpm)，
+  #      在 Windows 上直接 cargo tauri build 不会产出任何 .exe
   # =========================================================
   win10-build:
     name: Windows10-msvc
@@ -99,14 +103,13 @@ jobs:
       - name: Tauri build (Win10)
         run: |
           cd src-tauri
-          cargo tauri build
+          cargo tauri build --bundles nsis
           cd ..
 
       - name: Collect Win10 artifacts
         run: |
           mkdir -p out/win10
-          copy src-tauri\target\release\bundle\msi\*.msi out\win10\
-          copy src-tauri\target\release\bundle\nsis\*.exe out\win10\
+          copy target\release\bundle\nsis\*.exe out\win10\
 
       - name: Define artifact
         artifacts:
@@ -216,7 +219,6 @@ jobs:
         assertFiles:
           - "*.rpm"
           - "*.AppImage"
-          - "*.msi"
           - "*.exe"
         prerelease: false
         allowUpdate: true
