@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::capture::device_info::CameraInfo;
 use crate::capture::engine::{encode_png, FrameEvent, FrameFeed, FrameSink, PreviewParams};
 use crate::capture::frame::{FrameGenerator, FrameSource, RgbFrame};
-use crate::capture::geometry::apply_for_capture;
+use crate::capture::geometry::apply_for_capture_full;
 use crate::capture::stream::StreamServer;
 use crate::capture::VideoSource;
 use crate::error::HardwareError;
@@ -147,6 +147,74 @@ pub fn rotate(state: State<'_, AppState>, deg: u16) -> Result<u16, HardwareError
     state.geometry.set_rotate_deg(deg)?;
     log::info!("[geometry] rotate -> {deg}°");
     Ok(deg)
+}
+
+/// 下发透视校正逆映射矩阵（行主序 3×3，前端由四角求得 H⁻¹ 后转置而来）。
+///
+/// 前端 GPU shader 与落盘 CPU 采样**共用这一份矩阵**，保证「预览 = 照片」。
+/// `null` 表示关闭透视校正。拖拽时会高频调用，故本命令只做校验 + 写锁，
+/// 不触发任何编解码。
+#[tauri::command]
+pub fn set_perspective_matrix(
+    state: State<'_, AppState>,
+    matrix: Option<[f64; 9]>,
+) -> Result<(), HardwareError> {
+    if let Some(m) = &matrix {
+        if m.iter().any(|v| !v.is_finite()) {
+            return Err(HardwareError::BadArgument(
+                "透视矩阵含 NaN/Inf，已拒绝".into(),
+            ));
+        }
+        // 第三行全零会让 w≈0，采样时整幅画面变成填充色；直接拒绝。
+        if m[6].abs() + m[7].abs() + m[8].abs() < 1e-9 {
+            return Err(HardwareError::BadArgument(
+                "透视矩阵退化（齐次行近零），已拒绝".into(),
+            ));
+        }
+    }
+    state.geometry.set_perspective_inv(matrix);
+    Ok(())
+}
+
+/// 下发降噪强度（0..1），与 GPU 预览共用同一档位 ⇒ 降噪后「预览 = 照片」。
+/// 命令层做钳制/校验，落盘侧不做二次解释。
+#[tauri::command]
+pub fn set_denoise_strength(
+    state: State<'_, AppState>,
+    strength: f64,
+) -> Result<f64, HardwareError> {
+    if !strength.is_finite() || !(0.0..=1.0).contains(&strength) {
+        return Err(HardwareError::BadArgument(format!(
+            "降噪强度必须在 0..1，收到 {strength}"
+        )));
+    }
+    state.geometry.set_denoise_strength(strength);
+    Ok(strength)
+}
+
+fn decode_lesson_note_b64(payload: &str) -> Result<Vec<u8>, HardwareError> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD
+        .decode(payload.as_bytes())
+        .map_err(|e| HardwareError::BadArgument(format!("笔记包数据解码失败: {e}")))
+}
+
+/// 保存「课堂留痕」离线笔记包（单个 zip）。
+///
+/// 数据用 base64 传：`Vec<u8>` 走 JSON 数组会把 10 MB 的包膨胀成约 40 MB 文本，
+/// 本地 IPC 也会明显卡顿。base64 只有 4/3 膨胀，且项目已有 base64 crate。
+/// 参数名用单单词 `path`/`payload`，避开 Tauri camelCase ↔ snake_case 映射歧义。
+#[tauri::command]
+pub fn save_lesson_note(path: String, payload: String) -> Result<usize, HardwareError> {
+    let bytes = decode_lesson_note_b64(&payload)?;
+    if let Some(parent) = std::path::Path::new(&path).parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| HardwareError::Io(format!("无法创建导出目录: {e}")))?;
+    }
+    std::fs::write(&path, &bytes)
+        .map_err(|e| HardwareError::Io(format!("笔记包写入失败: {e}")))?;
+    log::info!("[lesson-note] 已导出 {} 字节", bytes.len());
+    Ok(bytes.len())
 }
 
 #[tauri::command]
@@ -425,7 +493,13 @@ pub fn snapshot(app: AppHandle, state: State<'_, AppState>) -> Result<SnapshotIn
         .unwrap()
         .clone()
         .ok_or(HardwareError::PreviewNotRunning)?;
-    let transformed = apply_for_capture(&frame, state.geometry.mirror(), state.geometry.rotate_deg())?;
+    let transformed = apply_for_capture_full(
+        &frame,
+        state.geometry.mirror(),
+        state.geometry.rotate_deg(),
+        state.geometry.perspective_inv().as_ref(),
+        state.geometry.denoise_strength(),
+    )?;
     let png = encode_png(&transformed)?;
     let dir = snapshot_dir(&app)?;
     let (path, bytes) = save_snapshot_file(&dir, &png)?;
@@ -493,5 +567,22 @@ mod tests {
         let (path2, _) = save_snapshot_file(&dir, png).unwrap();
         assert_ne!(path, path2);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 课堂留痕 IPC：base64 载荷往返 + 非法输入必须被闸门拒绝。
+    #[test]
+    fn lesson_note_payload_roundtrip() {
+        use base64::Engine;
+        let zip = b"PK\x03\x04-zip-content-\x05\x06";
+        let b64 = base64::engine::general_purpose::STANDARD.encode(zip);
+        assert_eq!(decode_lesson_note_b64(&b64).unwrap(), zip);
+    }
+
+    #[test]
+    fn lesson_note_payload_rejects_garbage() {
+        assert_eq!(
+            decode_lesson_note_b64("!!!not-base64!!!").unwrap_err().code(),
+            "HW_BAD_ARGUMENT"
+        );
     }
 }

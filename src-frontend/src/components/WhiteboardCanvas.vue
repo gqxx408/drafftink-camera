@@ -145,6 +145,26 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onResize)
   for (const id of [...loaded.keys()]) dropImage(id)
 })
+
+/** 导出图片层 PNG（课堂留痕的无批注底图；backing 尺寸 = CSS×dpr） */
+function exportBasePng(): Promise<Uint8Array> {
+  const el = canvas.value
+  if (!el) return Promise.resolve(new Uint8Array())
+  return new Promise((resolve, reject) => {
+    el.toBlob(
+      async (blob) => {
+        if (!blob) {
+          reject(new Error('图片层 PNG 导出失败'))
+          return
+        }
+        resolve(new Uint8Array(await blob.arrayBuffer()))
+      },
+      'image/png',
+    )
+  })
+}
+
+defineExpose({ exportBasePng })
 </script>
 
 <template>

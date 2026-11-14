@@ -2,22 +2,20 @@
 /**
  * 白板画布 v2：全屏批注层（覆盖在预览画面之上）。
  *
- * - strokes 栈：每笔记录 { type, color, width, points }，重绘/撤销全走栈
+ * - strokes 栈：每笔记录 { type, color, width, points, tMs, pointDtMs }，
+ *   重绘/撤销全走栈；时间戳供「课堂留痕」导出为可回放笔迹时间线
  * - 工具模式（props.mode）：move=透传（无笔迹）；pen=批注；eraser=像素级擦除
  * - 橡皮像素级：globalCompositeOperation='destination-out' 真擦画布像素（不删整笔）；
  *   橡皮笔迹作为 eraser 类型笔画入栈，可随撤销整笔回退（撤销橡皮=恢复被擦内容）
  * - dpr 适配：坐标存 CSS 像素，绘制时按 devicePixelRatio 缩放，高分屏笔迹清晰
  */
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import type { StrokeRecord, WhiteboardSnapshot } from '../lib/lesson-note'
 
 export type BoardMode = 'move' | 'pen' | 'eraser'
 
-interface Stroke {
-  type: 'pen' | 'eraser'
-  color: string
-  width: number
-  points: [number, number][]
-}
+/** 笔迹 = 课堂留痕导出的 StrokeRecord（含逐笔时间戳，单一数据模型） */
+type Stroke = StrokeRecord
 
 /**
  * 撤销操作条目。
@@ -33,8 +31,32 @@ function cloneStroke(s: Stroke): Stroke {
     type: s.type,
     color: s.color,
     width: s.width,
+    tMs: s.tMs,
+    pointDtMs: [...s.pointDtMs],
     points: s.points.map((p) => [p[0], p[1]] as [number, number]),
   }
+}
+
+/**
+ * 会话起点（epoch ms）：本组件实例生命周期内固定，所有笔迹 `tMs` 以此为基准。
+ * 放在模块作用域会跨组件复用，导致卸载重挂后时间线基准漂移，故放在 setup 里。
+ */
+const sessionStart = Date.now()
+
+/** 把当前批注层导出为 PNG（透明背景，仅笔迹；backing 尺寸 = CSS×dpr） */
+function canvasPng(c: HTMLCanvasElement): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    c.toBlob(
+      async (blob) => {
+        if (!blob) {
+          reject(new Error('批注层 PNG 导出失败'))
+          return
+        }
+        resolve(new Uint8Array(await blob.arrayBuffer()))
+      },
+      'image/png',
+    )
+  })
 }
 
 const props = defineProps<{
@@ -173,6 +195,8 @@ function onDown(e: PointerEvent) {
   canvasRef.value?.setPointerCapture(e.pointerId)
   const p = pos(e)
   updateCursor(e)
+  // 逐笔时间戳：相对会话起点；点级 dt 相对本笔落笔时刻
+  const tMs = Date.now() - sessionStart
   if (props.mode === 'eraser') {
     // 像素级擦除：destination-out 把首点处像素真擦掉（alpha 清零）
     const ctx = ctx2d()
@@ -185,14 +209,14 @@ function onDown(e: PointerEvent) {
       ctx.fill()
       ctx.restore()
     }
-    current = { type: 'eraser', color: '', width: props.eraserSize, points: [p] }
+    current = { type: 'eraser', color: '', width: props.eraserSize, points: [p], tMs, pointDtMs: [0] }
     strokes.value.push(current)
     ops.push({ kind: 'stroke' })
     lastAt.value = Date.now()
     emitChange()
     return
   }
-  current = { type: 'pen', color: props.color, width: props.width, points: [p] }
+  current = { type: 'pen', color: props.color, width: props.width, points: [p], tMs, pointDtMs: [0] }
   strokes.value.push(current)
   ops.push({ kind: 'stroke' })
   lastAt.value = Date.now()
@@ -223,10 +247,12 @@ function onMove(e: PointerEvent) {
       ctx.restore()
     }
     current.points.push(p)
+    current.pointDtMs.push(Date.now() - sessionStart - current.tMs)
     return
   }
   if (!current) return
   current.points.push(p)
+  current.pointDtMs.push(Date.now() - sessionStart - current.tMs)
   const ctx = ctx2d()
   if (!ctx) return
   // 增量画最后一段（不整幅重绘，保证流畅）
@@ -276,7 +302,23 @@ function clearAll() {
   emitChange()
 }
 
-defineExpose({ undo, clearAll })
+/**
+ * 导出当前批注层快照（课堂留痕）。
+ * 只序列化已有状态，不新建模型：笔迹时间线 + 坐标基准 + 透明 PNG。
+ */
+async function exportSnapshot(): Promise<WhiteboardSnapshot> {
+  const c = canvasRef.value
+  const rect = c?.getBoundingClientRect()
+  return {
+    strokes: strokes.value.map(cloneStroke),
+    canvasW: Math.round(rect?.width ?? 0),
+    canvasH: Math.round(rect?.height ?? 0),
+    annotationPng: c ? await canvasPng(c) : new Uint8Array(),
+    sessionStartedAt: sessionStart,
+  }
+}
+
+defineExpose({ undo, clearAll, exportSnapshot })
 
 let ro: ResizeObserver | null = null
 /** RO 回调节流：一帧内最多处理一次（resizeCanvas 会写 canvas 尺寸，必须防抖） */

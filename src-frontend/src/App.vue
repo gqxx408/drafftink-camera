@@ -10,6 +10,8 @@ import { useDocCam } from './lib/useDocCam'
 import { useVideoEngine } from './lib/useVideoEngine'
 import { useBoard } from './lib/board'
 import { pushToast } from './lib/toast'
+import { buildLessonNote } from './lib/lesson-note'
+import { pickLessonNotePath, saveLessonNote } from './lib/ipc'
 
 const store = useDocCam()
 /** M1.5 融合主干：主白板元素状态（拍照入白板），与 video 链路组合 */
@@ -36,6 +38,31 @@ function onStrokeChange(s: { canUndo: boolean; lastAt: number }) {
 
 /** 是否有可撤销的内容（拍照元素或批注笔画） */
 const canUndo = computed(() => strokeState.value.canUndo || boardStore.canUndo.value)
+
+/**
+ * 课堂留痕：把已有运行时状态（笔迹时间线 / 拍照图 / 几何）导出为单个 zip。
+ * 不新建状态、不新建渲染路径 —— 只是同一个内核上的第二个出口。
+ */
+const exporting = ref(false)
+async function onExportNote() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const input = await cameraViewRef.value?.gatherLessonNote()
+    if (!input) throw new Error('画面区尚未就绪')
+    const zip = await buildLessonNote(input)
+    const path = await pickLessonNotePath()
+    if (!path) return // 用户取消，不打扰
+    const size = await saveLessonNote(path, zip)
+    openMenu.value = null
+    pushToast(`已导出课堂留痕 · ${(size / 1048576).toFixed(1)} MB`, 'ok')
+  } catch (e) {
+    const err = e as { code?: string; message?: string }
+    pushToast(err?.message ?? String(e), 'error')
+  } finally {
+    exporting.value = false
+  }
+}
 
 function toggleMenu(menu: 'annotation' | 'settings') {
   openMenu.value = openMenu.value === menu ? null : menu
@@ -120,6 +147,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onDocPointerDown, tr
       :video-store="videoStore"
       :open-menu="openMenu"
       :can-undo="canUndo"
+      :exporting="exporting"
       @set-tool="setTool"
       @toggle-menu="toggleMenu"
       @snapshot="videoStore.captureVideo()"
@@ -127,6 +155,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onDocPointerDown, tr
       @eraser-click="onEraserClick"
       @eraser-longpress="onEraserLongPress"
       @clear-strokes="onClearStrokes"
+      @export-note="onExportNote"
     />
 
     <ToastHost />

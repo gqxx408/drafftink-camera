@@ -77,7 +77,10 @@ jobs:
   # =========================================================
   # 2. Windows 10/11（stable 主力：系统 Evergreen）
   #    - 不内置 WebView2 109（109 是 Win7 专属固定运行时）
-  #    - offlineInstaller：把 Evergreen 离线安装器打进包，断网机房也能装
+  #    - downloadBootstrapper：Win10 1803+（2018-04 起）系统自带 Evergreen，
+  #      安装时自动检测并跳过，实际不需要联网；仅 2018 年前的老 Win10 才需联网拉引导器。
+  #      ⚠️ 不要改成 offlineInstaller：Evergreen 离线安装器现为 205MiB，打进包后
+  #      安装包达 210MiB，超出 Gitee Release 附件 200MiB 上限。
   #    - --bundles nsis 显式指定：bundle.targets 只列了 Linux 包(deb/rpm)，
   #      在 Windows 上直接 cargo tauri build 不会产出任何 .exe
   # =========================================================

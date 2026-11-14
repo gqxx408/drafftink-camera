@@ -21,10 +21,18 @@ import {
   videoStatus,
   videoStop,
   videoUpsertProfile,
+  setPerspectiveMatrix,
+  setDenoiseStrength,
   type DeviceSummary,
   type EngineStatus,
 } from './ipc'
 import { pushToast } from './toast'
+import {
+  IDENTITY_CORNERS,
+  cloneCorners,
+  rectifyMatrix,
+  type Corners,
+} from './homography'
 import { FrameReceiver } from '../engine/frame-receiver'
 import { GlBackground } from '../engine/gl-background'
 import type { BoardStore } from './board'
@@ -140,10 +148,61 @@ export function useVideoEngine(board?: BoardStore) {
     gl?.setGeometry(deg, mirror)
   }
 
-  /** 应用降噪强度到渲染层 */
+  /** 上次已下发给 Rust 的降噪强度（去重） */
+  let lastDenoiseKey = ''
+
+  /** 应用降噪强度到渲染层，并同步给落盘侧（保证照片与预览一致） */
   function setDenoise(strength: number): void {
     denoiseStrength.value = strength
     gl?.setDenoise(strength)
+    const key = String(strength)
+    if (key === lastDenoiseKey) return
+    lastDenoiseKey = key
+    void setDenoiseStrength(strength).catch((e) => {
+      // IPC 失败不阻断预览（如浏览器调试环境无 Tauri runtime）
+      console.warn('[video] 落盘降噪强度同步失败', e)
+    })
+  }
+
+  /** 是否启用透视校正 */
+  const perspectiveEnabled = ref(false)
+  /** 用户在画面上拖出的文档四角（归一化坐标，顺时针 TL/TR/BR/BL） */
+  const corners = ref<Corners>(cloneCorners(IDENTITY_CORNERS))
+
+  /** 上次已下发给 Rust 的矩阵（去重，避免拖拽时重复 IPC） */
+  let lastPerspectiveKey = ''
+
+  /** 把当前四角编译成 shader 矩阵并下发；退化角点时自动退回无校正 */
+  function applyPerspective(): void {
+    const col = perspectiveEnabled.value ? rectifyMatrix(corners.value) : null
+    gl?.setHomography(col)
+
+    // 落盘侧与预览共用同一个 H⁻¹：shader 要列主序，Rust 要行主序，此处转置。
+    // 只传矩阵而不传四角，后端无需重复实现 DLT，两侧数值严格一致。
+    const row = col
+      ? [col[0], col[3], col[6], col[1], col[4], col[7], col[2], col[5], col[8]]
+      : null
+    const key = row ? row.join(',') : 'null'
+    if (key === lastPerspectiveKey) return
+    lastPerspectiveKey = key
+    void setPerspectiveMatrix(row).catch((e) => {
+      // IPC 失败不阻断预览（如浏览器调试环境无 Tauri runtime）
+      console.warn('[video] 落盘透视矩阵同步失败', e)
+    })
+  }
+
+  function setPerspectiveEnabled(on: boolean): void {
+    perspectiveEnabled.value = on
+    applyPerspective()
+  }
+
+  function setCorners(next: Corners): void {
+    corners.value = next
+    applyPerspective()
+  }
+
+  function resetCorners(): void {
+    setCorners(cloneCorners(IDENTITY_CORNERS))
   }
 
   // ── 渲染绑定：Canvas + FrameReceiver ──────────────────────────────
@@ -183,6 +242,7 @@ export function useVideoEngine(board?: BoardStore) {
     // 画布可能晚于状态变化才挂载（如组件重建），补设当前几何与降噪
     gl.setGeometry(rotateDeg.value, mirrorOn.value)
     gl.setDenoise(denoiseStrength.value)
+    gl.setHomography(perspectiveEnabled.value ? rectifyMatrix(corners.value) : null)
   }
 
   /** CameraView 挂载 .video-stage 包裹层后调用（供锚点缩放取尺寸）。 */
@@ -445,6 +505,12 @@ export function useVideoEngine(board?: BoardStore) {
     DENOISE_LEVELS,
     setGeometry,
     setDenoise,
+    // 透视校正（手动四角 + GPU 单应性）
+    perspectiveEnabled,
+    corners,
+    setPerspectiveEnabled,
+    setCorners,
+    resetCorners,
     refreshAll,
     refreshDevices,
     rescan,

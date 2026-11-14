@@ -24,6 +24,8 @@ const props = defineProps({
   },
   /** 是否存在可撤销的内容（拍照元素或批注笔画） */
   canUndo: { type: Boolean, default: false },
+  /** 课堂留痕是否正在导出（按钮禁用，防重复） */
+  exporting: { type: Boolean, default: false },
 })
 
 const emit = defineEmits<{
@@ -37,6 +39,8 @@ const emit = defineEmits<{
   (e: 'eraser-longpress'): void
   /** 确认清除全部笔迹 */
   (e: 'clear-strokes'): void
+  /** 课堂留痕：导出单文件离线笔记包 */
+  (e: 'export-note'): void
 }>()
 
 const store = props.store
@@ -214,7 +218,13 @@ function onEraserCancel(): void {
           <span class="label">设置</span>
         </button>
 
-        <SettingsPopup v-if="openMenu === 'settings'" :store="store" :video-store="videoStore" />
+        <SettingsPopup
+          v-if="openMenu === 'settings'"
+          :store="store"
+          :video-store="videoStore"
+          :exporting="exporting"
+          @export-note="emit('export-note')"
+        />
       </div>
     </div>
   </footer>

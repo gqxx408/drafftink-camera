@@ -4,7 +4,7 @@
  * 所有返回结构 Rust 侧已 #[serde(rename_all = "camelCase")]，字段名与 TS 一一对应。
  */
 import { invoke } from '@tauri-apps/api/core'
-import { open } from '@tauri-apps/plugin-dialog'
+import { open, save } from '@tauri-apps/plugin-dialog'
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 
 export interface ProbeInfo {
@@ -105,6 +105,51 @@ export function setMirror(flip: boolean): Promise<boolean> {
 /** 软件几何：顺时针旋转 0/90/180/270，返回 deg 回显 */
 export function rotate(deg: number): Promise<number> {
   return invoke('rotate', { deg })
+}
+
+/**
+ * 下发透视校正逆映射矩阵 H⁻¹（行主序 3×3，由四角经 rectifyMatrix 求得后转置）。
+ * null = 关闭。Rust 侧拍照落盘与前端 GPU 预览共用这一份矩阵，保证「预览 = 照片」。
+ * 拖拽时会高频调用，后端只做校验 + 写锁，不触发编解码。
+ */
+export function setPerspectiveMatrix(matrix: number[] | null): Promise<void> {
+  return invoke('set_perspective_matrix', { matrix })
+}
+
+/**
+ * 下发降噪强度（0..1），与 GPU 预览共用同一档位。
+ * Rust 侧拍照落盘用同一强度做 CPU 保边滤波，保证降噪后「预览 = 照片」。
+ */
+export function setDenoiseStrength(strength: number): Promise<number> {
+  return invoke('set_denoise_strength', { strength })
+}
+
+// ── 课堂留痕（单文件 zip 离线笔记包）────────────────────────────────
+
+/** Uint8Array → base64（分块，避免 spread 大数组栈溢出） */
+function bytesToBase64(bytes: Uint8Array): string {
+  let s = ''
+  const CHUNK = 0x8000
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    s += String.fromCharCode(...bytes.subarray(i, i + CHUNK))
+  }
+  return btoa(s)
+}
+
+/** 弹出保存对话框，返回用户选择的 .zip 路径；取消返回 null */
+export async function pickLessonNotePath(): Promise<string | null> {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  const name = `课堂留痕-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.zip`
+  return save({
+    defaultPath: name,
+    filters: [{ name: '课堂留痕笔记包', extensions: ['zip'] }],
+  })
+}
+
+/** 把笔记包 zip 写盘；返回写入字节数（payload 为 base64） */
+export function saveLessonNote(path: string, zip: Uint8Array): Promise<number> {
+  return invoke('save_lesson_note', { path, payload: bytesToBase64(zip) })
 }
 
 export function focusOnce(mode: FocusMode): Promise<void> {

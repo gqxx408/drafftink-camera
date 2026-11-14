@@ -11,7 +11,7 @@
 //! 真机阶段（Phase 3）：此处加 `seewo_detected()` 探测，命中则选 `SeewoUsbCamera`。
 
 use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use crate::capability::CapabilityMatrix;
 use crate::capture::engine::{PreviewEngine, PreviewParams};
@@ -24,10 +24,16 @@ use crate::hw::{DocCamera, MockDocCamera, NullDocCamera};
 use crate::video::watcher::DeviceWatcher;
 
 /// 软件几何状态（文档 §7）：镜像/旋转不进相机状态机。
+/// `perspective_inv` 是前端 shader 用的同一个 H⁻¹（行主序 3×3，输出矩形→显示梯形），
+/// 由前端经 `set_perspective_matrix` 下发；None = 未启用透视校正。
+/// 存矩阵而非四角：GPU/CPU 共用同一份数值，避免两侧各自求解产生偏差。
+/// `denoise_strength` 同理，与 GPU 预览共用同一档位，保证降噪后「预览 = 照片」。
 #[derive(Debug, Default)]
 pub struct GeometryState {
     mirror: AtomicBool,
     rotate_deg: AtomicU16,
+    perspective_inv: RwLock<Option<[f64; 9]>>,
+    denoise_strength: RwLock<f64>,
 }
 
 impl GeometryState {
@@ -48,6 +54,26 @@ impl GeometryState {
         validate_rotate_deg(deg)?;
         self.rotate_deg.store(deg, Ordering::SeqCst);
         Ok(())
+    }
+
+    /// 读取透视校正逆映射矩阵（None = 未启用）。
+    pub fn perspective_inv(&self) -> Option<[f64; 9]> {
+        *self.perspective_inv.read().expect("geometry.perspective_inv 读锁中毒")
+    }
+
+    /// 写入透视校正逆映射矩阵。命令层负责校验数值有限性。
+    pub fn set_perspective_inv(&self, m: Option<[f64; 9]>) {
+        *self.perspective_inv.write().expect("geometry.perspective_inv 写锁中毒") = m;
+    }
+
+    /// 读取降噪强度（0..1，0 = 关闭）。
+    pub fn denoise_strength(&self) -> f64 {
+        *self.denoise_strength.read().expect("geometry.denoise_strength 读锁中毒")
+    }
+
+    /// 写入降噪强度。命令层负责把值钳制/校验到 0..1。
+    pub fn set_denoise_strength(&self, s: f64) {
+        *self.denoise_strength.write().expect("geometry.denoise_strength 写锁中毒") = s;
     }
 }
 

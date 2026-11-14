@@ -17,10 +17,13 @@ use std::time::Duration;
 
 use tauri::ipc::{Channel, InvokeResponseBody};
 
+use crate::capture::frame::RgbFrame;
+use crate::capture::geometry::{apply_for_capture_full, CaptureTransform};
+
 use super::bus::FrameBus;
 use super::state::{Backoff, EngineState};
 use super::types::{
-    BackendType, CaptureInfo, EngineStatus, FramePayload, StreamProfile, VideoError,
+    BackendType, CaptureInfo, EngineStatus, Frame, FramePayload, StreamProfile, VideoError,
 };
 use super::VideoSource;
 
@@ -114,15 +117,37 @@ impl VideoEngine {
         *self.actual_profile.lock().unwrap() = None;
     }
 
-    /// 拍照（§11 SnapshotService M1 版）：最新 Rgba 帧 → JPEG(92) 落盘。
-    /// 批注层合成由前端传矢量数据后接入（M3）。
-    pub fn capture(&self, base_dir: &Path) -> Result<CaptureInfo, VideoError> {
+    /// 拍照（§11 SnapshotService）：最新帧 →（按 `transform` 应用几何/透视）→ JPEG 落盘。
+    ///
+    /// 与前端 WebGL 预览共用 `AppState.geometry`（旋转/镜像/H⁻¹），保证「预览 = 照片」。
+    /// **无任何变换时保持原行为**：MJPEG 帧直接透传（无损、不重编码），
+    /// RGBA 帧才编码为质量 92 的 JPEG。
+    pub fn capture(&self, base_dir: &Path, transform: &CaptureTransform) -> Result<CaptureInfo, VideoError> {
         let (_, frame) = self.bus.latest().ok_or(VideoError::NotRunning)?;
-        // MJPEG 透传后，预览帧往往已是相机压缩 JPEG——直接落盘（无损、且省一次重编码）；
-        // 仅当是未压缩 RGBA 时才重编码为质量 92 的 JPEG。
-        let jpeg = match &frame.payload {
-            FramePayload::Jpeg(data) => data.clone(),
-            FramePayload::Rgba(rgba) => encode_jpeg(rgba, frame.width, frame.height, 92)?,
+
+        let (jpeg, width, height) = if transform.has_effect() {
+            // 有变换：必须解码成 RGB888 → 统一变换 → 重编码。
+            // 拍照是低频操作，1280×720 的双线性采样在 release 下约几十毫秒，可接受。
+            let rgb = frame_to_rgb(&frame)?;
+            let out = apply_for_capture_full(
+                &rgb,
+                transform.mirror,
+                transform.rotate_deg,
+                transform.perspective_inv.as_ref(),
+                transform.denoise_strength,
+            )
+            .map_err(|e| VideoError::Io(format!("拍照几何变换失败: {e}")))?;
+            let jpeg = encode_rgb_jpeg(&out, 92)?;
+            (jpeg, out.width, out.height)
+        } else {
+            match &frame.payload {
+                FramePayload::Jpeg(data) => (data.clone(), frame.width, frame.height),
+                FramePayload::Rgba(rgba) => (
+                    encode_jpeg(rgba, frame.width, frame.height, 92)?,
+                    frame.width,
+                    frame.height,
+                ),
+            }
         };
 
         // ~/app-data/video/YYYY-MM-DD/<hhmmss>-<source_id>.jpg
@@ -137,11 +162,11 @@ impl VideoEngine {
         let path: PathBuf = dir.join(format!("{}-{}.jpg", now.time, safe_source));
         std::fs::write(&path, &jpeg).map_err(|e| VideoError::Io(e.to_string()))?;
 
-        log::info!("[video] 拍照落盘 {} ({}B)", path.display(), jpeg.len());
+        log::info!("[video] 拍照落盘 {} ({}x{}, {}B)", path.display(), width, height, jpeg.len());
         Ok(CaptureInfo {
             path: path.to_string_lossy().into_owned(),
-            width: frame.width,
-            height: frame.height,
+            width,
+            height,
             bytes: jpeg.len(),
             seq: frame.seq,
             jpeg,
@@ -349,6 +374,49 @@ fn set_state(state: &Mutex<EngineState>, s: EngineState) {
     if *g != s {
         *g = s;
     }
+}
+
+/// 把拍照帧统一解码/转换成 RGB888（变换前的原料）。
+/// MJPEG 透传的帧是相机压缩 JPEG，只有需要几何变换时才解码。
+fn frame_to_rgb(frame: &Frame) -> Result<RgbFrame, VideoError> {
+    match &frame.payload {
+        FramePayload::Jpeg(jpeg) => {
+            let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg)
+                .map_err(|e| VideoError::Io(format!("拍照帧 JPEG 解码失败: {e}")))?
+                .to_rgb8();
+            // 用解码后的真实尺寸，不盲信帧元数据（避免长度校验误报）
+            let (w, h) = img.dimensions();
+            RgbFrame::new(w, h, img.into_raw(), frame.seq, 0)
+                .map_err(|e| VideoError::Io(format!("拍照帧转换失败: {e}")))
+        }
+        FramePayload::Rgba(rgba) => {
+            // 与 encode_jpeg 同写法（显式步长），避免处理非整 4 长度的尾部
+            let mut data = Vec::with_capacity(rgba.len() / 4 * 3);
+            let mut i = 0;
+            while i + 4 <= rgba.len() {
+                data.extend_from_slice(&rgba[i..i + 3]);
+                i += 4;
+            }
+            RgbFrame::new(frame.width, frame.height, data, frame.seq, 0)
+                .map_err(|e| VideoError::Io(format!("拍照帧转换失败: {e}")))
+        }
+    }
+}
+
+/// RGB888 → JPEG（变换后重编码用），与 `capture/stream.rs::encode_jpeg` 同参数。
+fn encode_rgb_jpeg(frame: &RgbFrame, quality: u8) -> Result<Vec<u8>, VideoError> {
+    use image::codecs::jpeg::JpegEncoder;
+    use image::{ExtendedColorType, ImageEncoder};
+    let mut out = Vec::with_capacity(64 * 1024);
+    JpegEncoder::new_with_quality(&mut out, quality)
+        .write_image(
+            &frame.data,
+            frame.width,
+            frame.height,
+            ExtendedColorType::Rgb8,
+        )
+        .map_err(|e| VideoError::Io(format!("拍照 JPEG 编码失败: {e}")))?;
+    Ok(out)
 }
 
 /// RGBA8 → JPEG。JPEG 无 alpha：先 RGBA→RGB（丢 alpha），再 Rgb8 编码。

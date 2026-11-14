@@ -15,12 +15,17 @@
  *   同序，保证「预览 = 落盘照片」。
  * - **降噪**：3×3 保边滤波（双边式：空间权重 × 值域权重），只压噪点不糊文字边缘。
  *   强度 0..1 与原图插值，0 即关闭。
+ * - **透视校正**：片元着色器用 `u_homography`（H⁻¹，输出矩形→显示梯形）
+ *   做透视除法采样，把用户拖出的文档四角梯形拉回矩形。校正区域外输出深灰。
+ *   顺序在 geom() 之前：四角是用户在「看到的画面」上拖的，属显示空间。
  *
  * ⚠️ 精度：片元着色器必须用 highp。降噪要在 uv 上加 texel 偏移（1280 宽时约
  * 1/1280 ≈ 0.0008），而 mediump（16 位浮点）精度约 1/1024 —— 邻域偏移会被
  * 量化掉，9 次采样全落在同一像素，降噪会**静默失效**（画面看着没变）。
  * 故按规范用 GL_FRAGMENT_PRECISION_HIGH 条件提升。
  */
+
+import { IDENTITY_MAT3_COL } from '../lib/homography'
 
 const VERT_SRC = `
 attribute vec2 a_pos;
@@ -45,6 +50,8 @@ uniform vec2 u_texel;      // 1/纹理尺寸（邻域采样步长）
 uniform float u_denoise;   // 降噪强度 0..1（0 = 关闭）
 uniform float u_rotate;    // 0/1/2/3 → 0°/90°/180°/270°（顺时针）
 uniform float u_mirror;    // 0/1 水平镜像
+uniform mat3 u_homography; // 透视校正：输出矩形 → 显示画面梯形（H 的逆）
+uniform float u_perspectiveOn; // 0/1 是否启用透视校正
 
 /**
  * 输出坐标 → 源纹理坐标的映射。
@@ -67,7 +74,27 @@ vec2 geom(vec2 uv) {
 }
 
 void main() {
-  vec2 uv = geom(v_uv);
+  vec2 uv = v_uv;
+
+  // 1) 透视校正：把输出矩形像素映射回「显示画面」的梯形内坐标。
+  //    用户在看到的画面上拖四角，故这一步必须在 geom() 之前（显示空间），
+  //    旋转/镜像随后作用于梯形内坐标，再落到纹理。
+  if (u_perspectiveOn > 0.5) {
+    vec3 p = u_homography * vec3(uv, 1.0);
+    if (abs(p.z) < 1e-6) {
+      gl_FragColor = vec4(0.04, 0.04, 0.045, 1.0);
+      return;
+    }
+    uv = p.xy / p.z;                       // 透视除法
+    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
+      gl_FragColor = vec4(0.04, 0.04, 0.045, 1.0); // 校正区域外：深灰
+      return;
+    }
+  }
+
+  // 2) 软件几何：旋转 / 镜像（输出→源纹理坐标）
+  uv = geom(uv);
+
   vec3 c = texture2D(u_tex, uv).rgb;
 
   if (u_denoise > 0.001) {
@@ -115,6 +142,8 @@ export class GlBackground {
   private uDenoise: WebGLUniformLocation | null = null;
   private uRotate: WebGLUniformLocation | null = null;
   private uMirror: WebGLUniformLocation | null = null;
+  private uHomography: WebGLUniformLocation | null = null;
+  private uPerspectiveOn: WebGLUniformLocation | null = null;
 
   constructor(private canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl", {
@@ -182,9 +211,13 @@ export class GlBackground {
     this.uDenoise = gl.getUniformLocation(program, "u_denoise");
     this.uRotate = gl.getUniformLocation(program, "u_rotate");
     this.uMirror = gl.getUniformLocation(program, "u_mirror");
+    this.uHomography = gl.getUniformLocation(program, "u_homography");
+    this.uPerspectiveOn = gl.getUniformLocation(program, "u_perspectiveOn");
     gl.uniform1f(this.uDenoise, 0);
     gl.uniform1f(this.uRotate, 0);
     gl.uniform1f(this.uMirror, 0);
+    gl.uniformMatrix3fv(this.uHomography, false, IDENTITY_MAT3_COL);
+    gl.uniform1f(this.uPerspectiveOn, 0);
   }
 
   /**
@@ -211,6 +244,17 @@ export class GlBackground {
     if (Math.abs(s - this.denoiseStrength) < 1e-4) return;
     this.denoiseStrength = s;
     this.gl.uniform1f(this.uDenoise, s);
+    this.redrawTexture();
+  }
+
+  /**
+   * 设置透视校正矩阵（列主序 Float32Array(9)，由 rectifyMatrix 计算）。
+   * 传 null 即关闭并恢复单位矩阵。
+   */
+  setHomography(columnMajor: Float32Array | null): void {
+    if (this.disposed) return;
+    this.gl.uniformMatrix3fv(this.uHomography, false, columnMajor ?? IDENTITY_MAT3_COL);
+    this.gl.uniform1f(this.uPerspectiveOn, columnMajor ? 1 : 0);
     this.redrawTexture();
   }
 

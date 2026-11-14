@@ -5,7 +5,8 @@
  * - 分辨率：映射能力矩阵三模式（text/fluency/photo）
  * - 旋转：软件几何 90° 步进（Rust 单一事实来源；新引擎用 shader 像素级旋转，与落盘照片一致）
  * - 降噪：GPU 保边滤波四档（关/弱/中/强），仅作用于实时预览，不改落盘原图
- * - 透视校正：管线未实现，开关占位（disabled + 明示）
+ * - 透视校正：手动四角拖拽 + GPU 单应性，把倾斜文档梯形拉回矩形
+ * - 课堂留痕：导出单文件 zip 离线笔记包（PNG + TOML 索引 + 可回放笔迹时间线）
  */
 import { computed } from 'vue'
 import { ChevronDown } from 'lucide-vue-next'
@@ -17,7 +18,13 @@ import DeviceRegistryPanel from './DeviceRegistryPanel.vue'
 const props = defineProps({
   store: { type: Object as PropType<DocCamStore>, required: true },
   videoStore: { type: Object as PropType<VideoEngineStore>, required: true },
+  /** 课堂留痕正在导出（按钮禁用） */
+  exporting: { type: Boolean, default: false },
 })
+
+const emit = defineEmits<{
+  (e: 'export-note'): void
+}>()
 
 const store = props.store
 const videoStore = props.videoStore
@@ -50,6 +57,10 @@ const denoiseValue = computed(() => videoStore.denoiseStrength.value)
 function onDenoiseChange(e: Event) {
   const v = Number((e.target as HTMLSelectElement).value)
   videoStore.setDenoise(v)
+}
+
+function onPerspectiveChange(e: Event) {
+  videoStore.setPerspectiveEnabled((e.target as HTMLInputElement).checked)
 }
 </script>
 
@@ -131,16 +142,45 @@ function onDenoiseChange(e: Event) {
       </div>
     </div>
 
-    <!-- 透视校正开关（待实现） -->
+    <!-- 透视校正（手动四角 + GPU 单应性，仅作用于实时预览，不改落盘原图） -->
     <div class="menu-item">
       <div class="menu-item-label">
         <span class="title">透视校正</span>
-        <span class="desc">待后续版本接入</span>
+        <span class="desc">拖动画面四角拉正倾斜文档</span>
       </div>
-      <label class="switch" :title="'待后续版本'">
-        <input type="checkbox" disabled />
+      <label class="switch" title="开启后在画面上拖动 1–4 号角点">
+        <input
+          type="checkbox"
+          :checked="videoStore.perspectiveEnabled.value"
+          @change="onPerspectiveChange"
+        />
         <span class="switch-slider" />
       </label>
+    </div>
+
+    <div v-if="videoStore.perspectiveEnabled.value" class="menu-item sub-item">
+      <div class="menu-item-label">
+        <span class="desc">拖动画面上的 1–4 号角点对齐文档四角</span>
+      </div>
+      <button class="action-btn" type="button" @click="videoStore.resetCorners()">
+        重置四角
+      </button>
+    </div>
+
+    <!-- 课堂留痕：导出单文件 zip 离线笔记包 -->
+    <div class="menu-item">
+      <div class="menu-item-label">
+        <span class="title">课堂留痕</span>
+        <span class="desc">PNG + 笔迹时间线，单个 zip</span>
+      </div>
+      <button
+        class="action-btn"
+        type="button"
+        :disabled="exporting"
+        @click="emit('export-note')"
+      >
+        {{ exporting ? '导出中…' : '导出笔记包' }}
+      </button>
     </div>
 
     <!-- 设备台账（v0.3：扫描/命名/切换/停用/导出导入，换设备不改代码） -->
@@ -207,6 +247,12 @@ function onDenoiseChange(e: Event) {
 }
 
 .menu-item:last-child {
+  border-bottom: none;
+}
+
+.menu-item.sub-item {
+  min-height: 42px;
+  padding-left: 12px;
   border-bottom: none;
 }
 

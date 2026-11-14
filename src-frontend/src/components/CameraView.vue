@@ -10,6 +10,8 @@ import { computed, onMounted, ref, watch, type PropType } from 'vue'
 import { Camera } from 'lucide-vue-next'
 import Whiteboard from './Whiteboard.vue'
 import WhiteboardCanvas from './WhiteboardCanvas.vue'
+import PerspectiveOverlay from './PerspectiveOverlay.vue'
+import type { LessonNoteInput } from '../lib/lesson-note'
 import type { BoardMode } from './Whiteboard.vue'
 import type { DocCamStore } from '../lib/useDocCam'
 import type { VideoEngineStore } from '../lib/useVideoEngine'
@@ -143,6 +145,29 @@ function onStagePointerUp(e: PointerEvent) {
 // 这里持 ref 并转发。（此前 App 侧的 whiteboardRef 从未挂到组件上，
 //   导致 onUndo 里 whiteboardRef.value?.undo() 恒为 no-op，笔画撤销完全失效。）
 const whiteboardRef = ref<InstanceType<typeof Whiteboard> | null>(null)
+const whiteboardCanvasRef = ref<InstanceType<typeof WhiteboardCanvas> | null>(null)
+
+/**
+ * 收集课堂留痕所需的所有运行时状态（不新建模型）。
+ * 批注层/图片层各自导出自己的 PNG，几何状态从既有 store 读取。
+ */
+async function gatherLessonNote(): Promise<LessonNoteInput> {
+  const wb = await whiteboardRef.value?.exportSnapshot()
+  if (!wb) throw new Error('批注层尚未就绪')
+  const basePng = (await whiteboardCanvasRef.value?.exportBasePng()) ?? new Uint8Array()
+  return {
+    whiteboard: wb,
+    basePng,
+    pictures: props.boardStore.pictures.value.map((p) => ({ ...p })),
+    geometry: {
+      mirror: props.store.preview.value?.mirror ?? false,
+      rotateDeg: props.store.preview.value?.rotateDeg ?? 0,
+      perspective: props.videoStore.perspectiveEnabled.value,
+      denoise: props.videoStore.denoiseStrength.value,
+    },
+    appVersion: '0.1.0',
+  }
+}
 
 /** 撤销最后一笔批注 */
 function undoStroke(): boolean {
@@ -159,7 +184,7 @@ function onStrokeChange(s: { canUndo: boolean; lastAt: number }) {
   emit('stroke-change', s)
 }
 
-defineExpose({ undoStroke, clearStrokes })
+defineExpose({ undoStroke, clearStrokes, gatherLessonNote })
 
 function zoomIn() {
   props.videoStore.zoomBy(1.25)
@@ -222,7 +247,7 @@ function fitReset() {
     </div>
 
     <!-- 主白板画布（M1.5 融合主干：拍照入白板，z-index:8 在视频与批注之间） -->
-    <WhiteboardCanvas :pictures="boardPictures" />
+    <WhiteboardCanvas ref="whiteboardCanvasRef" :pictures="boardPictures" />
 
     <!-- 批注覆盖层 -->
     <Whiteboard
@@ -232,6 +257,15 @@ function fitReset() {
       :width="boardWidth"
       :eraser-size="eraserSize"
       @change="onStrokeChange"
+    />
+
+    <!-- 透视校正四角拖拽层：必须放在 .video-stage 外（stage 的 transform 会创建
+         层叠上下文，放内部会被批注层盖住），手动套同一 stageStyle 跟随缩放平移 -->
+    <PerspectiveOverlay
+      v-if="videoStore.perspectiveEnabled.value"
+      :video-store="videoStore"
+      :canvas-el="videoCanvas"
+      :style="stageStyle"
     />
 
     <!-- 右上角状态徽标 -->

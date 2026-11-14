@@ -126,7 +126,10 @@ pub fn video_set_profile(
     state.video.set_profile(profile)
 }
 
-/// 拍照：最新 Rgba 帧 → JPEG(92) → `app_data/video/YYYY-MM-DD/` 落盘。
+/// 拍照：最新帧 →（按需应用几何/透视变换）→ JPEG(92) → `app_data/video/YYYY-MM-DD/` 落盘。
+///
+/// 变换参数从 `AppState.geometry` 读取，与前端 GPU 预览同源 ⇒ 预览 = 照片。
+/// 无任何变换时 VideoEngine 仍走 JPEG 无损透传，不重编码。
 #[tauri::command]
 pub fn video_capture(
     app: AppHandle,
@@ -137,7 +140,13 @@ pub fn video_capture(
         .app_data_dir()
         .map(|d| d.join("video"))
         .map_err(|e| VideoError::Io(format!("无法定位应用数据目录: {e}")))?;
-    state.video.capture(&base)
+    let transform = crate::capture::geometry::CaptureTransform {
+        mirror: state.geometry.mirror(),
+        rotate_deg: state.geometry.rotate_deg(),
+        perspective_inv: state.geometry.perspective_inv(),
+        denoise_strength: state.geometry.denoise_strength(),
+    };
+    state.video.capture(&base, &transform)
 }
 
 #[tauri::command]
