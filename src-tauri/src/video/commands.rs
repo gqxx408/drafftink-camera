@@ -6,17 +6,15 @@
 use std::sync::Arc;
 
 use tauri::{
-    ipc::{Channel, InvokeResponseBody},
     AppHandle, Manager, State,
+    ipc::{Channel, InvokeResponseBody},
 };
 
 use super::config::{DevicePreference, VideoConfig};
 use super::engine::SourceReopen;
 use super::factory::DeviceFactory;
 use super::registry::{DeviceProfile, DeviceRegistry};
-use super::types::{
-    CaptureInfo, EngineStatus, ProbeResult, StreamProfile, VideoError,
-};
+use super::types::{CaptureInfo, EngineStatus, ProbeResult, StreamProfile, VideoError};
 use crate::state::AppState;
 
 /// 注册前端帧通道（MJPEG 节流推送；§10 Channel 决策）。

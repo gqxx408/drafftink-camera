@@ -11,4 +11,6 @@ pub mod profile;
 pub mod store;
 
 pub use loader::{DeviceRegistry, PrimaryStrategy, ProbeOutcome};
-pub use profile::{identity_key_of, AdapterKind, DeviceProfile, DeviceRecord, DeviceSummary, Identity};
+pub use profile::{
+    AdapterKind, DeviceProfile, DeviceRecord, DeviceSummary, Identity, identity_key_of,
+};

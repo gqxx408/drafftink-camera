@@ -85,9 +85,6 @@ mod tests {
     fn null_backend_still_validates_arguments() {
         let cam = NullDocCamera::new();
         // 非法角度先于"无设备"检查报参数错
-        assert_eq!(
-            cam.rotate(33).unwrap_err().code(),
-            "HW_BAD_ARGUMENT"
-        );
+        assert_eq!(cam.rotate(33).unwrap_err().code(), "HW_BAD_ARGUMENT");
     }
 }

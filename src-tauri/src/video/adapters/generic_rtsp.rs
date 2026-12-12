@@ -4,10 +4,10 @@
 //! 手填 URL 任何封装/编码都可能，统一走 FFmpeg sidecar 最稳。
 
 use super::{MatchScore, SourceAdapter};
+use crate::video::VideoSource;
 use crate::video::config::VideoConfig;
 use crate::video::registry::{AdapterKind, DeviceRecord};
 use crate::video::types::{ProbeResult, VideoError};
-use crate::video::VideoSource;
 
 pub struct GenericRtspAdapter;
 
@@ -24,7 +24,11 @@ impl SourceAdapter for GenericRtspAdapter {
         0
     }
 
-    fn build(&self, _rec: &DeviceRecord, _cfg: &VideoConfig) -> Result<Box<dyn VideoSource>, VideoError> {
+    fn build(
+        &self,
+        _rec: &DeviceRecord,
+        _cfg: &VideoConfig,
+    ) -> Result<Box<dyn VideoSource>, VideoError> {
         // M2/M3 接入：ffmpeg -rtsp_transport tcp -i <url> → image2pipe / avframes
         Err(VideoError::OpenFailed(
             "通用网络流后端尚未实现（依赖 ffmpeg.rs，M2 里程碑）".into(),

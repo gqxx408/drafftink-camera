@@ -92,6 +92,9 @@ mod tests {
     fn rotate_validation_re_exported() {
         // 校验实现已迁至 capture::geometry，这里确认路径可用
         assert!(validate_rotate_deg(180).is_ok());
-        assert_eq!(validate_rotate_deg(45).unwrap_err().code(), "HW_BAD_ARGUMENT");
+        assert_eq!(
+            validate_rotate_deg(45).unwrap_err().code(),
+            "HW_BAD_ARGUMENT"
+        );
     }
 }

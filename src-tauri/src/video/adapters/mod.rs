@@ -7,10 +7,10 @@ pub mod generic_rtsp;
 pub mod private_protocol;
 pub mod uvc;
 
+use super::VideoSource;
 use super::config::VideoConfig;
 use super::registry::{AdapterKind, DeviceRecord};
 use super::types::{ProbeResult, VideoError};
-use super::VideoSource;
 
 /// 打分（§4.6）：0 = 不匹配，100 = 确定。
 pub type MatchScore = u8;
@@ -60,7 +60,11 @@ impl AdapterRegistry {
         hint: Option<AdapterKind>,
     ) -> Option<&dyn SourceAdapter> {
         if let Some(kind) = hint {
-            return self.adapters.iter().find(|a| a.kind() == kind).map(|b| &**b);
+            return self
+                .adapters
+                .iter()
+                .find(|a| a.kind() == kind)
+                .map(|b| &**b);
         }
         self.adapters
             .iter()

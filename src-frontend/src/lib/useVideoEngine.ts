@@ -23,6 +23,7 @@ import {
   videoUpsertProfile,
   setPerspectiveMatrix,
   setDenoiseStrength,
+  videoCaptureHandoff,
   type DeviceSummary,
   type EngineStatus,
 } from './ipc'
@@ -457,6 +458,29 @@ export function useVideoEngine(board?: BoardStore) {
     }
   }
 
+  /** 拍照 → handoff 包 → 拉起 drn；同时也在本地白板留一份。 */
+  async function captureToDrn() {
+    if (busy.value) return
+    busy.value = true
+    try {
+      flashing.value = true
+      setTimeout(() => (flashing.value = false), 220)
+      const info = await videoCapture()
+      board?.addCapture(info, tagForCurrent())
+      const result = await videoCaptureHandoff()
+      // 开发态未注册 drafftink:// 协议时，deepLink 可手动粘到浏览器/运行框。
+      pushToast(
+        `已送出到 DRN 白板（ticket ${result.ticket.slice(0, 8)}；未自动打开时请访问 ${result.deepLink}）`,
+        'ok',
+      )
+    } catch (e) {
+      const err = e as { code?: string; message?: string }
+      pushToast(err?.message ?? String(e), 'error')
+    } finally {
+      busy.value = false
+    }
+  }
+
   onMounted(async () => {
     void trace('ve:1 onMounted 开始')
     await refreshAll()
@@ -522,6 +546,7 @@ export function useVideoEngine(board?: BoardStore) {
     toggleEnabled,
     confirmDraft,
     captureVideo,
+    captureToDrn,
   }
 }
 

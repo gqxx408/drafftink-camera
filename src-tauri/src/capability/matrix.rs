@@ -53,7 +53,9 @@ pub struct ModelCapability {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum LightCapability {
     /// HID PWM 多档（如 SC13：25/50/100）
-    HidPwm { levels: Vec<u8> },
+    HidPwm {
+        levels: Vec<u8>,
+    },
     /// 无实体灯，用 UVC BacklightCompensation 模拟（SC05）
     UvcBacklightCompensation,
     /// 简单开关（由 HID 命令表承接）
@@ -169,7 +171,12 @@ mod tests {
         let m = CapabilityMatrix::embedded();
         let (name, cap) = m.model_for(0x1FF7, 0x00A1);
         assert_eq!(name, "SC13");
-        assert_eq!(cap.light, LightCapability::HidPwm { levels: vec![25, 50, 100] });
+        assert_eq!(
+            cap.light,
+            LightCapability::HidPwm {
+                levels: vec![25, 50, 100]
+            }
+        );
     }
 
     #[test]
@@ -178,7 +185,10 @@ mod tests {
         let (name, cap) = m.model_for(0x1234, 0x5678);
         assert_eq!(name, "fallback");
         assert_eq!(cap.light, LightCapability::None);
-        assert_eq!(cap.capture, CaptureCapability::PreviewFrame { timeout_ms: 5000 });
+        assert_eq!(
+            cap.capture,
+            CaptureCapability::PreviewFrame { timeout_ms: 5000 }
+        );
     }
 
     #[test]
@@ -193,8 +203,13 @@ mod tests {
     #[test]
     fn sc13_light_commands_are_unverified() {
         let m = CapabilityMatrix::embedded();
-        let cmd = m.hid_command("SC13", "light_on").expect("SC13 必须有 light_on");
-        assert!(!cmd.verified, "逆向所得命令在真机验证前必须是 verified:false");
+        let cmd = m
+            .hid_command("SC13", "light_on")
+            .expect("SC13 必须有 light_on");
+        assert!(
+            !cmd.verified,
+            "逆向所得命令在真机验证前必须是 verified:false"
+        );
         assert_eq!(
             cmd.bytes().unwrap(),
             vec![0xAA, 0xBB, 0xCC, 0x02, 0x02, 0x02, 0x00, 0x01]

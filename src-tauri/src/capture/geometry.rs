@@ -131,9 +131,7 @@ fn sample_bilinear_f64(src: &RgbFrame, u: f64, v: f64) -> [f64; 3] {
     let y1 = (y0 + 1).min(h - 1);
     let tx = fx - x0 as f64;
     let ty = fy - y0 as f64;
-    let p = |x: usize, y: usize, c: usize| -> f64 {
-        src.data[(y * w + x) * 3 + c] as f64
-    };
+    let p = |x: usize, y: usize, c: usize| -> f64 { src.data[(y * w + x) * 3 + c] as f64 };
     let mut out = [0.0f64; 3];
     for (c, dst) in out.iter_mut().enumerate() {
         let top = p(x0, y0, c) * (1.0 - tx) + p(x1, y0, c) * tx;
@@ -169,8 +167,8 @@ fn denoise_sample(src: &RgbFrame, u: f64, v: f64, strength: f64) -> [u8; 3] {
     let mut wsum = 0.0;
     for j in -1i32..=1 {
         for i in -1i32..=1 {
-            let s = sample_bilinear_f64(src, u + i as f64 * tx, v + j as f64 * ty)
-                .map(|x| x / 255.0);
+            let s =
+                sample_bilinear_f64(src, u + i as f64 * tx, v + j as f64 * ty).map(|x| x / 255.0);
             // 中心 1.0 / 边 0.75 / 角 0.5（与 shader 的 sw 完全一致）
             let sw = if i == 0 && j == 0 {
                 1.0
@@ -205,11 +203,7 @@ fn denoise_sample(src: &RgbFrame, u: f64, v: f64, strength: f64) -> [u8; 3] {
 /// 降噪邻域在 display 空间（`qu,qv` 附近）取，而不是在输出画面上取：
 /// 透视开启时输出像素对应的 display 步长是非均匀的，在输出空间滤波会与
 /// GPU（在纹理空间取邻域）不一致。
-fn render_output(
-    display: &RgbFrame,
-    inv: Option<&[f64; 9]>,
-    denoise_strength: f64,
-) -> RgbFrame {
+fn render_output(display: &RgbFrame, inv: Option<&[f64; 9]>, denoise_strength: f64) -> RgbFrame {
     let w = display.width as usize;
     let h = display.height as usize;
     // 与 shader `if (u_denoise > 0.001)` 同阈值
@@ -225,9 +219,7 @@ fn render_output(
                 None => Some((u, v)),
             };
             let px = match q {
-                Some((qu, qv))
-                    if (0.0..=1.0).contains(&qu) && (0.0..=1.0).contains(&qv) =>
-                {
+                Some((qu, qv)) if (0.0..=1.0).contains(&qu) && (0.0..=1.0).contains(&qv) => {
                     if denoise_on {
                         denoise_sample(display, qu, qv, denoise_strength)
                     } else {
@@ -366,7 +358,10 @@ mod tests {
 
     #[test]
     fn rotate_zero_is_identity() {
-        assert_eq!(rotate_clockwise(&frame_3x2(), 0).unwrap().data, frame_3x2().data);
+        assert_eq!(
+            rotate_clockwise(&frame_3x2(), 0).unwrap().data,
+            frame_3x2().data
+        );
     }
 
     #[test]
@@ -395,8 +390,8 @@ mod tests {
     #[test]
     fn homography_perspective_division() {
         // 仿射：w=1
-        let (qu, qv) = apply_homography(&[2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0], 0.25, 0.25)
-            .unwrap();
+        let (qu, qv) =
+            apply_homography(&[2.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 1.0], 0.25, 0.25).unwrap();
         assert!((qu - 0.5).abs() < 1e-12 && (qv - 0.5).abs() < 1e-12);
         // 真透视：w = v + 1，验证做了除法而不是当成仿射
         let m = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 1.0];
@@ -404,7 +399,9 @@ mod tests {
         assert!((qu - 1.0 / 3.0).abs() < 1e-12);
         assert!((qv - 1.0 / 3.0).abs() < 1e-12);
         // 退化 w≈0 必须安全返回 None
-        assert!(apply_homography(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0], 0.0, 0.0).is_none());
+        assert!(
+            apply_homography(&[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0], 0.0, 0.0).is_none()
+        );
     }
 
     #[test]
@@ -463,9 +460,15 @@ mod tests {
         // 前端 GPU 实测（verify-perspective.mjs）已证明该矩阵产生的画面与解析解吻合，
         // 这里证明 Rust CPU 采样用同一矩阵也得到同一解析解 ⇒ 预览 = 照片。
         let inv = [
-            0.562_5_f64, -0.156_25, 0.187_5,
-            0.0, 0.468_75, 0.093_75,
-            0.0, -0.312_5, 0.937_5,
+            0.562_5_f64,
+            -0.156_25,
+            0.187_5,
+            0.0,
+            0.468_75,
+            0.093_75,
+            0.0,
+            -0.312_5,
+            0.937_5,
         ];
         const W: usize = 200;
         const H: usize = 200;

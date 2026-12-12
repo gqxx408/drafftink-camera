@@ -19,8 +19,8 @@
 //! - **低频 + 自愈**：单次枚举超时/过慢即停止轮询，不再反复冲击已不健康的 MF。
 
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::video::usb_backend::{list_usb_devices_locked, mf_lock};

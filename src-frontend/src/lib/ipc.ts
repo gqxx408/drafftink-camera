@@ -312,6 +312,21 @@ export function videoCapture(): Promise<VideoCaptureInfo> {
   return invoke('video_capture')
 }
 
+/** handoff 交接结果（对应 Rust handoff::HandoffResult）。 */
+export interface HandoffResult {
+  ticket: string
+  manifestPath: string
+  imagePath: string
+  deepLink: string
+  bytes: number
+  sha256Hex: string
+}
+
+/** 拍照并流转到 drn 无限画布：Rust 侧写 handoff 包并拉起深链。 */
+export function videoCaptureHandoff(): Promise<HandoffResult> {
+  return invoke('video_capture_handoff')
+}
+
 // ── 台账（v0.3 §8.5）─────────────────────────────────────────────────
 
 export function videoListDevices(): Promise<DeviceSummary[]> {

@@ -1,7 +1,7 @@
 //! `MockDocCamera`：记录调用、维护状态、返回假帧（文档 §3，单测与前端联调用）。
 
-use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, AtomicUsize, Ordering};
 
 use serde::Serialize;
 
@@ -36,7 +36,10 @@ impl MockDocCamera {
     fn record(&self, method: &'static str, args: String) {
         let seq = self.seq.fetch_add(1, Ordering::SeqCst);
         log::debug!("[mock backend] #{seq} {method}({args})");
-        self.calls.lock().unwrap().push(CallRecord { seq, method, args });
+        self.calls
+            .lock()
+            .unwrap()
+            .push(CallRecord { seq, method, args });
     }
 
     // ---- 供测试与 dev IPC 读取的状态 ----

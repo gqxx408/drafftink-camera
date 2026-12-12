@@ -6,6 +6,7 @@ mod capability;
 mod capture;
 mod commands;
 mod error;
+mod handoff;
 mod hw;
 mod state;
 mod video;
@@ -92,6 +93,8 @@ pub fn run() {
             video::commands::video_set_profile,
             video::commands::video_capture,
             video::commands::video_status,
+            // ── handoff：拍照流转到 drn 无限画布 ──
+            handoff::video_capture_handoff,
             // ── 台账（v0.3 §8.5：换设备不改代码）──
             video::device_commands::video_rescan,
             video::device_commands::video_list_devices,

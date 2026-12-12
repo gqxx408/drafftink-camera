@@ -5,15 +5,14 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
 use std::sync::Mutex;
+use std::sync::mpsc;
 use std::time::{Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
 use super::profile::{
-    AdapterKind, DeviceProfile, DeviceRecord, DeviceSummary,
-    Overrides, RegistryEvent,
+    AdapterKind, DeviceProfile, DeviceRecord, DeviceSummary, Overrides, RegistryEvent,
 };
 use super::store::{GlobalDefaults, RegistryStore};
 use crate::video::types::{Capabilities, ProbeResult, VideoError};
@@ -251,19 +250,23 @@ impl DeviceRegistry {
 
     /// 新增 / 更新档案（界面编辑保存）。identity 至少一项，否则拒绝。
     pub fn upsert(&self, profile: DeviceProfile) -> Result<String, VideoError> {
-        let key = profile
-            .identity_key()
-            .ok_or(VideoError::Io("档案缺少身份字段（sn/MAC/vid:pid/命名至少一项）".into()))?;
+        let key = profile.identity_key().ok_or(VideoError::Io(
+            "档案缺少身份字段（sn/MAC/vid:pid/命名至少一项）".into(),
+        ))?;
         let existed = {
             let mut inner = self.inner.lock().unwrap();
             // 先提取旧记录的运行时字段，再插入（避免借用冲突）
-            let runtime = inner
-                .records
-                .get(&key)
-                .map(|r| (r.addresses.clone(), r.last_seen, r.online, r.capabilities.clone()));
+            let runtime = inner.records.get(&key).map(|r| {
+                (
+                    r.addresses.clone(),
+                    r.last_seen,
+                    r.online,
+                    r.capabilities.clone(),
+                )
+            });
             let existed = runtime.is_some();
-            let (addresses, last_seen, online, capabilities) = runtime
-                .unwrap_or_else(|| (Vec::new(), None, false, Capabilities::default()));
+            let (addresses, last_seen, online, capabilities) =
+                runtime.unwrap_or_else(|| (Vec::new(), None, false, Capabilities::default()));
             inner.records.insert(
                 key.clone(),
                 DeviceRecord {
@@ -374,14 +377,8 @@ impl DeviceRegistry {
 
         // 草稿未命名 → 前缀 + 键兜底，老师看得懂
         if eff.display_name.is_none() {
-            eff.display_name = Some(
-                inner
-                    .global
-                    .display_name_prefix
-                    .clone()
-                    .unwrap_or_default()
-                    + key,
-            );
+            eff.display_name =
+                Some(inner.global.display_name_prefix.clone().unwrap_or_default() + key);
         }
         Some(eff)
     }
@@ -478,7 +475,13 @@ mod tests {
         assert!(rec.online);
 
         // 草稿已落盘
-        assert!(dir.join(format!("{}.toml", crate::video::registry::store::safe_filename(&key))).exists());
+        assert!(
+            dir.join(format!(
+                "{}.toml",
+                crate::video::registry::store::safe_filename(&key)
+            ))
+            .exists()
+        );
 
         // 第二次：命中 → Known，不重复建档
         assert_eq!(reg.on_probe(&probe, AdapterKind::Uvc), ProbeOutcome::Known);
@@ -494,7 +497,10 @@ mod tests {
             panic!()
         };
         reg.set_enabled(&key, false).unwrap();
-        assert_eq!(reg.on_probe(&probe, AdapterKind::Uvc), ProbeOutcome::Disabled);
+        assert_eq!(
+            reg.on_probe(&probe, AdapterKind::Uvc),
+            ProbeOutcome::Disabled
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -507,7 +513,10 @@ mod tests {
             inner.global.preview_fps = Some(10);
         }
         let mut profile = DeviceProfile::draft_from(
-            Identity { sn: Some("S1".into()), ..Default::default() },
+            Identity {
+                sn: Some("S1".into()),
+                ..Default::default()
+            },
             AdapterKind::PrivateProtocol,
             None,
         );

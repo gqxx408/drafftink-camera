@@ -151,6 +151,7 @@ onUnmounted(() => window.removeEventListener('pointerdown', onDocPointerDown, tr
       @set-tool="setTool"
       @toggle-menu="toggleMenu"
       @snapshot="videoStore.captureVideo()"
+      @to-drn="videoStore.captureToDrn()"
       @undo="onUndo"
       @eraser-click="onEraserClick"
       @eraser-longpress="onEraserLongPress"

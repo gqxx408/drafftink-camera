@@ -14,11 +14,11 @@ use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use crate::capability::CapabilityMatrix;
+use crate::capture::VideoSource;
 use crate::capture::engine::{PreviewEngine, PreviewParams};
 use crate::capture::frame::RgbFrame;
 use crate::capture::geometry::validate_rotate_deg;
 use crate::capture::stream::StreamServer;
-use crate::capture::VideoSource;
 use crate::error::HardwareError;
 use crate::hw::{DocCamera, MockDocCamera, NullDocCamera};
 use crate::video::watcher::DeviceWatcher;
@@ -58,22 +58,34 @@ impl GeometryState {
 
     /// 读取透视校正逆映射矩阵（None = 未启用）。
     pub fn perspective_inv(&self) -> Option<[f64; 9]> {
-        *self.perspective_inv.read().expect("geometry.perspective_inv 读锁中毒")
+        *self
+            .perspective_inv
+            .read()
+            .expect("geometry.perspective_inv 读锁中毒")
     }
 
     /// 写入透视校正逆映射矩阵。命令层负责校验数值有限性。
     pub fn set_perspective_inv(&self, m: Option<[f64; 9]>) {
-        *self.perspective_inv.write().expect("geometry.perspective_inv 写锁中毒") = m;
+        *self
+            .perspective_inv
+            .write()
+            .expect("geometry.perspective_inv 写锁中毒") = m;
     }
 
     /// 读取降噪强度（0..1，0 = 关闭）。
     pub fn denoise_strength(&self) -> f64 {
-        *self.denoise_strength.read().expect("geometry.denoise_strength 读锁中毒")
+        *self
+            .denoise_strength
+            .read()
+            .expect("geometry.denoise_strength 读锁中毒")
     }
 
     /// 写入降噪强度。命令层负责把值钳制/校验到 0..1。
     pub fn set_denoise_strength(&self, s: f64) {
-        *self.denoise_strength.write().expect("geometry.denoise_strength 写锁中毒") = s;
+        *self
+            .denoise_strength
+            .write()
+            .expect("geometry.denoise_strength 写锁中毒") = s;
     }
 }
 

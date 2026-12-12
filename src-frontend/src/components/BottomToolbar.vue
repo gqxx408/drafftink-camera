@@ -32,6 +32,7 @@ const emit = defineEmits<{
   (e: 'set-tool', mode: ToolMode): void
   (e: 'toggle-menu', menu: 'annotation' | 'settings'): void
   (e: 'snapshot'): void
+  (e: 'to-drn'): void
   (e: 'undo'): void
   /** 橡皮按钮单击：打开大小选择菜单 */
   (e: 'eraser-click'): void
@@ -191,6 +192,18 @@ function onEraserCancel(): void {
       >
         <span class="icon"><Camera class="icon-svg" /></span>
         <span class="label">拍照</span>
+      </button>
+
+      <!-- 拍照流转到 drn 无限画布 -->
+      <button
+        class="toolbar-btn"
+        type="button"
+        title="拍照并送入 DRN 无限画布"
+        :disabled="store.busy.value || videoStore.busy.value"
+        @click="emit('to-drn')"
+      >
+        <span class="icon"><Camera class="icon-svg" /></span>
+        <span class="label">送到白板</span>
       </button>
 
       <!-- 灯光 -->

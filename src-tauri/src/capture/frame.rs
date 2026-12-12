@@ -282,6 +282,9 @@ mod tests {
         let vs = VideoSource::Uvc {
             device: "/dev/video0".into(),
         };
-        assert_eq!(FrameSource::from_video_source(&vs), FrameSource::TestPattern);
+        assert_eq!(
+            FrameSource::from_video_source(&vs),
+            FrameSource::TestPattern
+        );
     }
 }

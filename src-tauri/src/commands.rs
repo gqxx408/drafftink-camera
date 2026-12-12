@@ -8,12 +8,12 @@ use std::sync::Arc;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::capture::VideoSource;
 use crate::capture::device_info::CameraInfo;
-use crate::capture::engine::{encode_png, FrameEvent, FrameFeed, FrameSink, PreviewParams};
+use crate::capture::engine::{FrameEvent, FrameFeed, FrameSink, PreviewParams, encode_png};
 use crate::capture::frame::{FrameGenerator, FrameSource, RgbFrame};
 use crate::capture::geometry::apply_for_capture_full;
 use crate::capture::stream::StreamServer;
-use crate::capture::VideoSource;
 use crate::error::HardwareError;
 use crate::hw::{CameraStatus, FocusMode};
 use crate::state::AppState;
@@ -211,8 +211,7 @@ pub fn save_lesson_note(path: String, payload: String) -> Result<usize, Hardware
         std::fs::create_dir_all(parent)
             .map_err(|e| HardwareError::Io(format!("无法创建导出目录: {e}")))?;
     }
-    std::fs::write(&path, &bytes)
-        .map_err(|e| HardwareError::Io(format!("笔记包写入失败: {e}")))?;
+    std::fs::write(&path, &bytes).map_err(|e| HardwareError::Io(format!("笔记包写入失败: {e}")))?;
     log::info!("[lesson-note] 已导出 {} 字节", bytes.len());
     Ok(bytes.len())
 }
@@ -444,17 +443,12 @@ pub struct SnapshotInfo {
 /// 240px 宽等比缩略图 -> PNG -> base64。
 fn make_thumbnail(frame: &RgbFrame) -> Result<String, HardwareError> {
     use base64::Engine as _;
-    use image::{codecs::png::PngEncoder, ExtendedColorType, ImageBuffer, ImageEncoder};
+    use image::{ExtendedColorType, ImageBuffer, ImageEncoder, codecs::png::PngEncoder};
     let img: ImageBuffer<image::Rgb<u8>, &[u8]> =
         ImageBuffer::from_raw(frame.width, frame.height, &frame.data[..])
             .ok_or_else(|| HardwareError::Io("帧尺寸与数据不符".into()))?;
     let target_h = (frame.height * 240 / frame.width.max(1)).max(1);
-    let thumb = image::imageops::resize(
-        &img,
-        240,
-        target_h,
-        image::imageops::FilterType::Triangle,
-    );
+    let thumb = image::imageops::resize(&img, 240, target_h, image::imageops::FilterType::Triangle);
     let mut png = Vec::new();
     PngEncoder::new(std::io::Cursor::new(&mut png))
         .write_image(thumb.as_raw(), 240, target_h, ExtendedColorType::Rgb8)
@@ -467,7 +461,8 @@ static SNAPSHOT_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64
 
 fn save_snapshot_file(dir: &std::path::Path, png: &[u8]) -> Result<(String, usize), HardwareError> {
     use std::sync::atomic::Ordering;
-    std::fs::create_dir_all(dir).map_err(|e| HardwareError::Io(format!("创建快照目录失败: {e}")))?;
+    std::fs::create_dir_all(dir)
+        .map_err(|e| HardwareError::Io(format!("创建快照目录失败: {e}")))?;
     let ts_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
@@ -527,8 +522,7 @@ mod tests {
     #[test]
     fn thumbnail_is_png_b64_240px_wide() {
         use base64::Engine as _;
-        let frame =
-            RgbFrame::new(640, 480, vec![90; (640 * 480 * 3) as usize], 1, 2).unwrap();
+        let frame = RgbFrame::new(640, 480, vec![90; (640 * 480 * 3) as usize], 1, 2).unwrap();
         let b64 = make_thumbnail(&frame).unwrap();
         let raw = base64::engine::general_purpose::STANDARD
             .decode(&b64)
@@ -581,7 +575,9 @@ mod tests {
     #[test]
     fn lesson_note_payload_rejects_garbage() {
         assert_eq!(
-            decode_lesson_note_b64("!!!not-base64!!!").unwrap_err().code(),
+            decode_lesson_note_b64("!!!not-base64!!!")
+                .unwrap_err()
+                .code(),
             "HW_BAD_ARGUMENT"
         );
     }

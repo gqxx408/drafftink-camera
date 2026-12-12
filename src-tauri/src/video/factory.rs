@@ -3,11 +3,11 @@
 //! 只做「取候选 → 按 `matches` 打分排序 → `build`」，
 //! **不写 `if 希沃 … else if 畅言 …`**——设备知识全在适配器与档案里（D4）。
 
+use super::VideoSource;
 use super::adapters::AdapterRegistry;
 use super::config::VideoConfig;
 use super::registry::{DeviceRecord, DeviceRegistry, ProbeOutcome};
 use super::types::{ProbeResult, VideoError};
-use super::VideoSource;
 
 pub struct DeviceFactory<'a> {
     registry: &'a DeviceRegistry,
@@ -75,7 +75,10 @@ mod tests {
         // 本机无该设备 → build 内部枚举失败；但台账已入册
         assert!(result.is_err(), "无真机时应返回 Err");
         let key = probe.identity_key().unwrap();
-        assert!(registry.get(&key).is_some(), "未知不丢弃：即使构建失败也已入册");
+        assert!(
+            registry.get(&key).is_some(),
+            "未知不丢弃：即使构建失败也已入册"
+        );
 
         // 禁用后拒绝构建
         registry.set_enabled(&key, false).unwrap();

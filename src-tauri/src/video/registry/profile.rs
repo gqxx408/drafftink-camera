@@ -113,15 +113,33 @@ pub struct Overrides {
 impl Overrides {
     /// 字段级合并：`other` 的非 None 值覆盖 `self`（§4.7，非整文件替换）。
     pub fn merge_from(&mut self, other: &Overrides) {
-        if other.rtsp_path.is_some() { self.rtsp_path = other.rtsp_path.clone(); }
-        if other.rtsp_port.is_some() { self.rtsp_port = other.rtsp_port; }
-        if other.rtsp_url.is_some() { self.rtsp_url = other.rtsp_url.clone(); }
-        if other.tcp_port.is_some() { self.tcp_port = other.tcp_port; }
-        if other.use_tcp.is_some() { self.use_tcp = other.use_tcp; }
-        if other.preview_width.is_some() { self.preview_width = other.preview_width; }
-        if other.preview_height.is_some() { self.preview_height = other.preview_height; }
-        if other.preview_fps.is_some() { self.preview_fps = other.preview_fps; }
-        if other.cmd_map.is_some() { self.cmd_map = other.cmd_map.clone(); }
+        if other.rtsp_path.is_some() {
+            self.rtsp_path = other.rtsp_path.clone();
+        }
+        if other.rtsp_port.is_some() {
+            self.rtsp_port = other.rtsp_port;
+        }
+        if other.rtsp_url.is_some() {
+            self.rtsp_url = other.rtsp_url.clone();
+        }
+        if other.tcp_port.is_some() {
+            self.tcp_port = other.tcp_port;
+        }
+        if other.use_tcp.is_some() {
+            self.use_tcp = other.use_tcp;
+        }
+        if other.preview_width.is_some() {
+            self.preview_width = other.preview_width;
+        }
+        if other.preview_height.is_some() {
+            self.preview_height = other.preview_height;
+        }
+        if other.preview_fps.is_some() {
+            self.preview_fps = other.preview_fps;
+        }
+        if other.cmd_map.is_some() {
+            self.cmd_map = other.cmd_map.clone();
+        }
     }
 
     /// 合并出的预览档位（缺失走全局默认）。
@@ -194,24 +212,54 @@ impl DeviceProfile {
     /// 字段级合并（§4.7）：`other`（更高层）非默认字段覆盖 `self`。
     pub fn merge_from(&mut self, other: &DeviceProfile) {
         // 身份逐项合并
-        if other.identity.sn.is_some() { self.identity.sn = other.identity.sn.clone(); }
-        if other.identity.local_mac.is_some() { self.identity.local_mac = other.identity.local_mac.clone(); }
-        if other.identity.vid_pid.is_some() { self.identity.vid_pid = other.identity.vid_pid.clone(); }
-        if other.identity.manual.is_some() { self.identity.manual = other.identity.manual.clone(); }
-        if other.display_name.is_some() { self.display_name = other.display_name.clone(); }
-        if other.adapter.is_some() { self.adapter = other.adapter; }
-        if other.location.school.is_some() { self.location.school = other.location.school.clone(); }
-        if other.location.room.is_some() { self.location.room = other.location.room.clone(); }
-        if other.location.note.is_some() { self.location.note = other.location.note.clone(); }
-        if other.priority != 0 { self.priority = other.priority; }
-        if !other.enabled { self.enabled = false; } // 任一层禁用即禁用（安全侧）
-        if other.ignored { self.ignored = true; }
-        if !other.tags.is_empty() { self.tags = other.tags.clone(); }
+        if other.identity.sn.is_some() {
+            self.identity.sn = other.identity.sn.clone();
+        }
+        if other.identity.local_mac.is_some() {
+            self.identity.local_mac = other.identity.local_mac.clone();
+        }
+        if other.identity.vid_pid.is_some() {
+            self.identity.vid_pid = other.identity.vid_pid.clone();
+        }
+        if other.identity.manual.is_some() {
+            self.identity.manual = other.identity.manual.clone();
+        }
+        if other.display_name.is_some() {
+            self.display_name = other.display_name.clone();
+        }
+        if other.adapter.is_some() {
+            self.adapter = other.adapter;
+        }
+        if other.location.school.is_some() {
+            self.location.school = other.location.school.clone();
+        }
+        if other.location.room.is_some() {
+            self.location.room = other.location.room.clone();
+        }
+        if other.location.note.is_some() {
+            self.location.note = other.location.note.clone();
+        }
+        if other.priority != 0 {
+            self.priority = other.priority;
+        }
+        if !other.enabled {
+            self.enabled = false;
+        } // 任一层禁用即禁用（安全侧）
+        if other.ignored {
+            self.ignored = true;
+        }
+        if !other.tags.is_empty() {
+            self.tags = other.tags.clone();
+        }
         self.overrides.merge_from(&other.overrides);
     }
 
     /// 未知设备草稿（附录 I `draft_from`）：安全默认——TCP / 720p10 / 控制隐藏。
-    pub fn draft_from(identity: Identity, adapter: AdapterKind, display_name: Option<String>) -> Self {
+    pub fn draft_from(
+        identity: Identity,
+        adapter: AdapterKind,
+        display_name: Option<String>,
+    ) -> Self {
         Self {
             schema_version: SCHEMA_VERSION,
             identity,
@@ -309,7 +357,10 @@ mod tests {
             ..Default::default()
         };
         let upper = DeviceProfile {
-            identity: Identity { local_mac: Some("AA".into()), ..Default::default() },
+            identity: Identity {
+                local_mac: Some("AA".into()),
+                ..Default::default()
+            },
             display_name: Some("新名".into()),
             ..Default::default()
         };
@@ -322,7 +373,10 @@ mod tests {
     #[test]
     fn disabled_wins_safety_side() {
         let mut base = DeviceProfile::default(); // enabled: true
-        let upper = DeviceProfile { enabled: false, ..Default::default() };
+        let upper = DeviceProfile {
+            enabled: false,
+            ..Default::default()
+        };
         base.merge_from(&upper);
         assert!(!base.enabled, "任一层禁用即禁用");
     }
@@ -330,7 +384,10 @@ mod tests {
     #[test]
     fn toml_roundtrip_minimal_draft() {
         let draft = DeviceProfile::draft_from(
-            Identity { local_mac: Some("11:22:33:44:55:66".into()), ..Default::default() },
+            Identity {
+                local_mac: Some("11:22:33:44:55:66".into()),
+                ..Default::default()
+            },
             AdapterKind::PrivateProtocol,
             None,
         );

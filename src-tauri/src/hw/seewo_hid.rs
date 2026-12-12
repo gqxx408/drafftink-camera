@@ -73,15 +73,21 @@ pub struct HidCommandDef {
 impl HidCommandDef {
     /// 解析十六进制串为字节帧
     pub fn bytes(&self) -> Result<Vec<u8>, crate::error::HardwareError> {
-        parse_hex(&self.bytes_hex)
-            .ok_or_else(|| crate::error::HardwareError::Config(format!("HID 命令 {} 的字节串无法解析: {}", self.name, self.bytes_hex)))
+        parse_hex(&self.bytes_hex).ok_or_else(|| {
+            crate::error::HardwareError::Config(format!(
+                "HID 命令 {} 的字节串无法解析: {}",
+                self.name, self.bytes_hex
+            ))
+        })
     }
 }
 
 /// 解析 `"AA BB CC"` 形式的十六进制串
 pub fn parse_hex(s: &str) -> Option<Vec<u8>> {
     s.split_whitespace()
-        .map(|tok| u8::from_str_radix(tok.trim_start_matches("0x").trim_start_matches("0X"), 16).ok())
+        .map(|tok| {
+            u8::from_str_radix(tok.trim_start_matches("0x").trim_start_matches("0X"), 16).ok()
+        })
         .collect()
 }
 
@@ -95,7 +101,9 @@ pub fn verified_frame(cmd: &HidCommandDef) -> Result<Vec<u8>, crate::error::Hard
             cmd.name,
             cmd.bytes_hex
         );
-        return Err(crate::error::HardwareError::UnverifiedCommand(cmd.name.clone()));
+        return Err(crate::error::HardwareError::UnverifiedCommand(
+            cmd.name.clone(),
+        ));
     }
     cmd.bytes()
 }

@@ -103,8 +103,7 @@ pub fn mf_lock(timeout: Duration) -> Option<MfGuard<'static>> {
 
 /// 取 MF 锁（标准超时），失败转成稳定错误码 `VIDEO_ENUM_TIMEOUT`。
 fn acquire_mf_lock() -> Result<MfGuard<'static>, VideoError> {
-    mf_lock(MF_WAIT_TIMEOUT)
-        .ok_or(VideoError::EnumerationTimeout(MF_WAIT_TIMEOUT.as_secs()))
+    mf_lock(MF_WAIT_TIMEOUT).ok_or(VideoError::EnumerationTimeout(MF_WAIT_TIMEOUT.as_secs()))
 }
 
 /// UVC 设备的 `source_id` 前缀（MAC 是 A 类的事，UVC 用设备名唯一化，M1 够用）。
@@ -343,17 +342,22 @@ fn choose_stream_configs(
             pixel_format: f.pixel_format,
         })
         .collect();
-    choose_candidates(&candidates, profile.width, profile.height, profile.fps.max(1))
-        .into_iter()
-        .map(|c| cameras::StreamConfig {
-            resolution: cameras::Resolution {
-                width: c.width,
-                height: c.height,
-            },
-            framerate: c.fps,
-            pixel_format: c.pixel_format,
-        })
-        .collect()
+    choose_candidates(
+        &candidates,
+        profile.width,
+        profile.height,
+        profile.fps.max(1),
+    )
+    .into_iter()
+    .map(|c| cameras::StreamConfig {
+        resolution: cameras::Resolution {
+            width: c.width,
+            height: c.height,
+        },
+        framerate: c.fps,
+        pixel_format: c.pixel_format,
+    })
+    .collect()
 }
 
 /// 本地精简候选（不依赖 cameras crate 的 #[non_exhaustive] 类型，便于单测）。
@@ -416,7 +420,8 @@ fn choose_candidates(
     others.sort_by(|a, b| {
         let pa = (a.width as i64) * (a.height as i64);
         let pb = (b.width as i64) * (b.height as i64);
-        pa.cmp(&pb).then_with(|| (b.max_fps as i64).cmp(&(a.max_fps as i64)))
+        pa.cmp(&pb)
+            .then_with(|| (b.max_fps as i64).cmp(&(a.max_fps as i64)))
     });
 
     let mut out = Vec::new();
@@ -649,7 +654,9 @@ mod tests {
             released: Condvar::new(),
         };
 
-        let first = lock.acquire(Duration::from_millis(50)).expect("首次应拿到锁");
+        let first = lock
+            .acquire(Duration::from_millis(50))
+            .expect("首次应拿到锁");
 
         // 持锁未放：后来者必须在超时窗口内返回 None（而不是挂死）
         let t0 = Instant::now();
@@ -663,7 +670,9 @@ mod tests {
 
         // 释放后可以再次获取
         drop(first);
-        let third = lock.acquire(Duration::from_millis(200)).expect("释放后应能重新获取");
+        let third = lock
+            .acquire(Duration::from_millis(200))
+            .expect("释放后应能重新获取");
         drop(third);
     }
 
@@ -716,7 +725,11 @@ mod tests {
             cf(1280, 720, 5.0, 30.0, false),
         ];
         let out = choose_candidates(&fmts, 1280, 720, 10);
-        assert_eq!(out[0].pixel_format, PixelFormat::Mjpeg, "MJPEG 必须排在最前");
+        assert_eq!(
+            out[0].pixel_format,
+            PixelFormat::Mjpeg,
+            "MJPEG 必须排在最前"
+        );
         assert_eq!(out.last().unwrap().pixel_format, PixelFormat::Bgra8);
     }
 
@@ -725,7 +738,7 @@ mod tests {
     fn falls_back_to_bgra8_when_no_mjpeg() {
         let fmts = vec![
             cf(640, 480, 5.0, 30.0, false),
-            cf(1280,720, 5.0, 30.0, false),
+            cf(1280, 720, 5.0, 30.0, false),
         ];
         let out = choose_candidates(&fmts, 1280, 720, 10);
         assert_eq!(out[0].pixel_format, PixelFormat::Bgra8);
@@ -804,7 +817,10 @@ mod tests {
         // 过期后不再命中
         {
             let mut g = cache.lock().unwrap();
-            *g = Some((vec![], Instant::now() - ENUM_CACHE_TTL - Duration::from_secs(1)));
+            *g = Some((
+                vec![],
+                Instant::now() - ENUM_CACHE_TTL - Duration::from_secs(1),
+            ));
         }
         assert!(cached_devices().is_none(), "过期缓存不应命中");
     }

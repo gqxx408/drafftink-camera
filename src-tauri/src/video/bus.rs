@@ -34,10 +34,7 @@ impl FrameBus {
     /// 取最新帧（克隆）+ 其 generation；空则 None。
     pub fn latest(&self) -> Option<(u64, Frame)> {
         let inner = self.inner.lock().unwrap();
-        inner
-            .frame
-            .as_ref()
-            .map(|f| (inner.generation, f.clone()))
+        inner.frame.as_ref().map(|f| (inner.generation, f.clone()))
     }
 
     /// 当前 generation（发送线程快速判重）。
@@ -54,8 +51,8 @@ impl FrameBus {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::types::FramePayload;
+    use super::*;
     use std::time::Instant;
 
     fn rgba_frame(seq: u64, source_id: &str) -> Frame {

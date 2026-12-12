@@ -32,6 +32,10 @@ tauri-plugin-dialog = "2"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 # 预览帧 base64（IPC 事件负载）
 base64 = "0.22"
+# handoff 交接：manifest 哈希与一次性 ticket
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
 # 希沃 HID 控制通道（hid feature 门控）：hidraw 直写，不碰 UVC 视频接口
 hidapi = { version = "2", optional = true }
 

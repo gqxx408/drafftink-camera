@@ -202,7 +202,10 @@ mod tests {
         assert_eq!(VIDIOC_G_CTRL, (3u64 << 30) | (8 << 16) | (0x56 << 8) | 27);
         assert_eq!(VIDIOC_S_CTRL, (3u64 << 30) | (8 << 16) | (0x56 << 8) | 28);
         // v4l2_queryctrl: 4+4+32+4+4+4+4+4 = 60B
-        assert_eq!(VIDIOC_QUERYCTRL, (3u64 << 30) | (60 << 16) | (0x56 << 8) | 36);
+        assert_eq!(
+            VIDIOC_QUERYCTRL,
+            (3u64 << 30) | (60 << 16) | (0x56 << 8) | 36
+        );
     }
 
     #[test]

@@ -169,7 +169,12 @@ impl PreviewEngine {
             .map_err(|e| HardwareError::Io(format!("预览线程启动失败: {e}")))?;
         self.stop = Some(stop);
         self.thread = Some(thread);
-        log::info!("[preview] 启动 {}x{}@{}fps", params.width, params.height, params.fps);
+        log::info!(
+            "[preview] 启动 {}x{}@{}fps",
+            params.width,
+            params.height,
+            params.fps
+        );
         Ok(())
     }
 
@@ -214,7 +219,10 @@ mod tests {
         let raw = base64::engine::general_purpose::STANDARD
             .decode(&ev.data_b64)
             .unwrap();
-        assert!(raw.starts_with(&[0x89, b'P', b'N', b'G']), "必须是 PNG 魔数");
+        assert!(
+            raw.starts_with(&[0x89, b'P', b'N', b'G']),
+            "必须是 PNG 魔数"
+        );
     }
 
     #[test]

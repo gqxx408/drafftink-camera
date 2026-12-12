@@ -14,7 +14,7 @@
 //!
 //! `hid` feature 关闭时核心实现不编译，detect_camera() 恒 None，控制通道回落 Null/Mock。
 
-use super::seewo_hid::{verified_frame, HidCommandDef};
+use super::seewo_hid::{HidCommandDef, verified_frame};
 use crate::error::HardwareError;
 // no-hid 编译路径：detect_camera 的返回签名仍引用 DocCamera
 #[cfg(not(feature = "hid"))]
@@ -23,10 +23,7 @@ use crate::hw::doc_camera::DocCamera;
 /// 从能力矩阵命令表解析目标命令字节（纯函数，闸门语义的单测挂点）。
 /// - 命令不存在 -> `Unsupported`
 /// - `verified: false` -> `UnverifiedCommand`（**不返回字节**，调用方拿不到帧就写不了 USB）
-fn resolve_command_bytes(
-    commands: &[HidCommandDef],
-    name: &str,
-) -> Result<Vec<u8>, HardwareError> {
+fn resolve_command_bytes(commands: &[HidCommandDef], name: &str) -> Result<Vec<u8>, HardwareError> {
     let cmd = commands
         .iter()
         .find(|c| c.name == name)
@@ -36,8 +33,8 @@ fn resolve_command_bytes(
 
 #[cfg(feature = "hid")]
 mod imp {
-    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
     use super::resolve_command_bytes;
     use crate::capability::CapabilityMatrix;
@@ -162,7 +159,10 @@ mod imp {
 
         fn set_mirror(&self, flip: bool) -> Result<(), HardwareError> {
             // 文档 §7：镜像为纯软件变换（capture/geometry 承接），硬件不参与
-            log::info!("[seewo:{}] set_mirror({flip}) -> 软件层已承接，no-op", self.model);
+            log::info!(
+                "[seewo:{}] set_mirror({flip}) -> 软件层已承接，no-op",
+                self.model
+            );
             Ok(())
         }
 
@@ -178,7 +178,10 @@ mod imp {
 
         fn focus_once(&self, mode: FocusMode) -> Result<(), HardwareError> {
             // UVC 手动对焦走 v4l2 ctrl（文档 §6.2），Phase 5b 接线
-            log::info!("[seewo:{}] focus_once({mode:?}) -> 待 v4l2 ctrl 接线（Phase 5b）", self.model);
+            log::info!(
+                "[seewo:{}] focus_once({mode:?}) -> 待 v4l2 ctrl 接线（Phase 5b）",
+                self.model
+            );
             Ok(())
         }
 

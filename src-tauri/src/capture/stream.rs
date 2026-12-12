@@ -76,9 +76,12 @@ impl StreamServer {
             .spawn(move || {
                 while !stop_flag.load(Ordering::Relaxed) {
                     match listener.accept() {
-                        Ok((stream, _addr)) => {
-                            spawn_connection_thread(stream, latest.clone(), period, stop_flag.clone())
-                        }
+                        Ok((stream, _addr)) => spawn_connection_thread(
+                            stream,
+                            latest.clone(),
+                            period,
+                            stop_flag.clone(),
+                        ),
                         Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                             std::thread::sleep(Duration::from_millis(120))
                         }
@@ -139,7 +142,9 @@ fn spawn_connection_thread(
                 "/mjpeg" => serve_mjpeg(&mut stream, &latest, period, &stop),
                 "/frame" => serve_frame(&mut stream, &latest),
                 _ => {
-                    let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+                    );
                 }
             }
             let _ = stream.shutdown(std::net::Shutdown::Both);
@@ -214,17 +219,24 @@ fn serve_mjpeg(
         }
         std::thread::sleep(period.min(Duration::from_millis(8)));
     }
-    log::info!("[stream] 服务停机，连接结束（存活 {}ms）", t0.elapsed().as_millis());
+    log::info!(
+        "[stream] 服务停机，连接结束（存活 {}ms）",
+        t0.elapsed().as_millis()
+    );
 }
 
 fn serve_frame(stream: &mut TcpStream, latest: &Arc<Mutex<Option<RgbFrame>>>) {
     let frame = latest.lock().ok().and_then(|l| l.clone());
     let Some(frame) = frame else {
-        let _ = stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(
+            b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
         return;
     };
     let Ok(jpeg) = encode_jpeg(&frame) else {
-        let _ = stream.write_all(b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        let _ = stream.write_all(
+            b"HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        );
         return;
     };
     let header = format!(
@@ -265,14 +277,18 @@ mod tests {
         let server = StreamServer::start(latest, 30).unwrap();
         let port = server.port().unwrap();
         let mut conn = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        conn.write_all(b"GET /frame HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        conn.write_all(b"GET /frame HTTP/1.1\r\nHost: x\r\n\r\n")
+            .unwrap();
         let mut buf = Vec::new();
         let _ = conn.read_to_end(&mut buf);
         let head = String::from_utf8_lossy(&buf[..buf.len().min(200)]).to_string();
         assert!(head.starts_with("HTTP/1.1 200 OK"), "got: {head}");
         assert!(head.contains("image/jpeg"));
         // JPEG 魔数 FFD8 在响应体内
-        assert!(buf.windows(2).any(|w| w == [0xFF, 0xD8]), "应为 JPEG 字节流");
+        assert!(
+            buf.windows(2).any(|w| w == [0xFF, 0xD8]),
+            "应为 JPEG 字节流"
+        );
     }
 
     #[test]
@@ -281,14 +297,12 @@ mod tests {
         let server = StreamServer::start(latest, 30).unwrap();
         let port = server.port().unwrap();
         let mut conn = TcpStream::connect(("127.0.0.1", port)).unwrap();
-        conn.write_all(b"GET /mjpeg HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        conn.write_all(b"GET /mjpeg HTTP/1.1\r\nHost: x\r\n\r\n")
+            .unwrap();
         let mut buf = vec![0u8; 600];
         let n = conn.read(&mut buf).unwrap_or(0);
         let head = String::from_utf8_lossy(&buf[..n]);
-        assert!(
-            head.contains("multipart/x-mixed-replace"),
-            "got: {head}"
-        );
+        assert!(head.contains("multipart/x-mixed-replace"), "got: {head}");
         assert!(head.contains(BOUNDARY));
     }
 

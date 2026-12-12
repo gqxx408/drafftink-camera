@@ -18,14 +18,14 @@ use std::time::Duration;
 use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::capture::frame::RgbFrame;
-use crate::capture::geometry::{apply_for_capture_full, CaptureTransform};
+use crate::capture::geometry::{CaptureTransform, apply_for_capture_full};
 
+use super::VideoSource;
 use super::bus::FrameBus;
 use super::state::{Backoff, EngineState};
 use super::types::{
     BackendType, CaptureInfo, EngineStatus, Frame, FramePayload, StreamProfile, VideoError,
 };
-use super::VideoSource;
 
 /// 采集线程连续超时多少次判 Reconnecting（§14：FrameTimeout ×3）
 const FRAME_TIMEOUT_STRIKES: u32 = 3;
@@ -122,7 +122,11 @@ impl VideoEngine {
     /// 与前端 WebGL 预览共用 `AppState.geometry`（旋转/镜像/H⁻¹），保证「预览 = 照片」。
     /// **无任何变换时保持原行为**：MJPEG 帧直接透传（无损、不重编码），
     /// RGBA 帧才编码为质量 92 的 JPEG。
-    pub fn capture(&self, base_dir: &Path, transform: &CaptureTransform) -> Result<CaptureInfo, VideoError> {
+    pub fn capture(
+        &self,
+        base_dir: &Path,
+        transform: &CaptureTransform,
+    ) -> Result<CaptureInfo, VideoError> {
         let (_, frame) = self.bus.latest().ok_or(VideoError::NotRunning)?;
 
         let (jpeg, width, height) = if transform.has_effect() {
@@ -162,7 +166,13 @@ impl VideoEngine {
         let path: PathBuf = dir.join(format!("{}-{}.jpg", now.time, safe_source));
         std::fs::write(&path, &jpeg).map_err(|e| VideoError::Io(e.to_string()))?;
 
-        log::info!("[video] 拍照落盘 {} ({}x{}, {}B)", path.display(), width, height, jpeg.len());
+        log::info!(
+            "[video] 拍照落盘 {} ({}x{}, {}B)",
+            path.display(),
+            width,
+            height,
+            jpeg.len()
+        );
         Ok(CaptureInfo {
             path: path.to_string_lossy().into_owned(),
             width,
@@ -272,8 +282,7 @@ impl VideoEngine {
                             match recovered {
                                 Some(s) => {
                                     source = s;
-                                    *actual_profile.lock().unwrap() =
-                                        Some(source.active_profile());
+                                    *actual_profile.lock().unwrap() = Some(source.active_profile());
                                     consecutive_timeouts = 0;
                                     set_state(&state, EngineState::Running);
                                     log::info!("[video] 重开成功，恢复出帧");
@@ -460,12 +469,7 @@ fn chrono_like_timestamp() -> Timestamp {
     let (y, m, d) = civil_from_days(days as i64);
     Timestamp {
         date: format!("{y:04}-{m:02}-{d:02}"),
-        time: format!(
-            "{:02}{:02}{:02}",
-            tod / 3600,
-            (tod % 3600) / 60,
-            tod % 60
-        ),
+        time: format!("{:02}{:02}{:02}", tod / 3600, (tod % 3600) / 60, tod % 60),
     }
 }
 

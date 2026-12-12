@@ -51,12 +51,24 @@ pub struct DefaultsFile {
 
 impl GlobalDefaults {
     pub fn merge_from(&mut self, other: &GlobalDefaults) {
-        if other.use_tcp.is_some() { self.use_tcp = other.use_tcp; }
-        if other.rtsp_path.is_some() { self.rtsp_path = other.rtsp_path.clone(); }
-        if other.preview_width.is_some() { self.preview_width = other.preview_width; }
-        if other.preview_height.is_some() { self.preview_height = other.preview_height; }
-        if other.preview_fps.is_some() { self.preview_fps = other.preview_fps; }
-        if other.display_name_prefix.is_some() { self.display_name_prefix = other.display_name_prefix.clone(); }
+        if other.use_tcp.is_some() {
+            self.use_tcp = other.use_tcp;
+        }
+        if other.rtsp_path.is_some() {
+            self.rtsp_path = other.rtsp_path.clone();
+        }
+        if other.preview_width.is_some() {
+            self.preview_width = other.preview_width;
+        }
+        if other.preview_height.is_some() {
+            self.preview_height = other.preview_height;
+        }
+        if other.preview_fps.is_some() {
+            self.preview_fps = other.preview_fps;
+        }
+        if other.display_name_prefix.is_some() {
+            self.display_name_prefix = other.display_name_prefix.clone();
+        }
     }
 }
 
@@ -129,7 +141,9 @@ impl RegistryStore {
     }
 
     pub fn remove_profile(&self, key: &str) -> Result<(), VideoError> {
-        let path = self.devices_dir.join(format!("{}.toml", safe_filename(key)));
+        let path = self
+            .devices_dir
+            .join(format!("{}.toml", safe_filename(key)));
         if path.exists() {
             std::fs::remove_file(&path)
                 .map_err(|e| VideoError::Io(format!("删除档案失败 {}: {e}", path.display())))?;
@@ -175,8 +189,7 @@ impl RegistryStore {
         );
         let count = devices.len();
         for (key, p) in &devices {
-            let text = toml::to_string_pretty(p)
-                .map_err(|e| VideoError::Io(e.to_string()))?;
+            let text = toml::to_string_pretty(p).map_err(|e| VideoError::Io(e.to_string()))?;
             out.push_str(&format!("# ── 档案: {key}\n"));
             out.push_str(&text);
             out.push_str("\n\n");
@@ -265,14 +278,20 @@ mod tests {
         let dir = tmpdir("rw");
         let store = RegistryStore::new(dir.clone());
         let p = DeviceProfile::draft_from(
-            Identity { sn: Some("SC08X".into()), ..Default::default() },
+            Identity {
+                sn: Some("SC08X".into()),
+                ..Default::default()
+            },
             AdapterKind::PrivateProtocol,
             Some("测试展台".into()),
         );
         let key = p.identity_key().unwrap();
         let path = store.write_profile(&key, &p).unwrap();
         assert!(path.exists());
-        assert!(dir.join(format!("{key}.toml.tmp")).exists() == false, "临时文件已 rename");
+        assert!(
+            dir.join(format!("{key}.toml.tmp")).exists() == false,
+            "临时文件已 rename"
+        );
         let back = RegistryStore::read_profile(&path).unwrap();
         assert_eq!(back.display_name.as_deref(), Some("测试展台"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -284,7 +303,10 @@ mod tests {
         let dst_dir = tmpdir("exp-dst");
         let store = RegistryStore::new(src_dir.clone());
         let p = DeviceProfile {
-            identity: Identity { sn: Some("SC08Y".into()), ..Default::default() },
+            identity: Identity {
+                sn: Some("SC08Y".into()),
+                ..Default::default()
+            },
             display_name: Some("市四-展台".into()),
             priority: 20,
             ..Default::default()
@@ -306,7 +328,11 @@ mod tests {
         assert_eq!(rec.priority, 20);
         assert_eq!(rec.identity.sn.as_deref(), Some("SC08Y"));
 
-        for d in [src_dir, dst_dir, export_file.parent().unwrap().to_path_buf()] {
+        for d in [
+            src_dir,
+            dst_dir,
+            export_file.parent().unwrap().to_path_buf(),
+        ] {
             let _ = std::fs::remove_dir_all(d);
         }
     }

@@ -4,10 +4,10 @@
 //! 落地后接入——协议结构已逆向确定，cmd 编号回填（R8）不阻塞媒体通道。
 
 use super::{MatchScore, SourceAdapter};
+use crate::video::VideoSource;
 use crate::video::config::VideoConfig;
 use crate::video::registry::{AdapterKind, DeviceRecord};
 use crate::video::types::{ProbeResult, VideoError};
-use crate::video::VideoSource;
 
 pub struct PrivateProtocolAdapter;
 
@@ -32,7 +32,11 @@ impl SourceAdapter for PrivateProtocolAdapter {
         0
     }
 
-    fn build(&self, _rec: &DeviceRecord, _cfg: &VideoConfig) -> Result<Box<dyn VideoSource>, VideoError> {
+    fn build(
+        &self,
+        _rec: &DeviceRecord,
+        _cfg: &VideoConfig,
+    ) -> Result<Box<dyn VideoSource>, VideoError> {
         // M2 接入：Discovery(ip) → TcpControl(8008) → RtspMedia(rtsp://ip/live)
         // 组装 PrivateProtocolBackend；cmd_map 覆盖自档案（§7.5）。
         Err(VideoError::OpenFailed(
@@ -55,7 +59,14 @@ mod tests {
         };
         assert_eq!(PrivateProtocolAdapter.matches(&full), 100);
 
-        let partial = ProbeResult { sn: Some("S".into()), ..Default::default() };
-        assert_eq!(PrivateProtocolAdapter.matches(&partial), 0, "只有 sn 不够（可能是 UVC 设备名撞了）");
+        let partial = ProbeResult {
+            sn: Some("S".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            PrivateProtocolAdapter.matches(&partial),
+            0,
+            "只有 sn 不够（可能是 UVC 设备名撞了）"
+        );
     }
 }

@@ -762,18 +762,21 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "cameras",
+ "hex",
  "hidapi",
  "image",
  "libc",
  "log",
  "serde",
  "serde_json",
+ "sha2",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-log",
  "thiserror 2.0.21",
  "toml 0.9.12+spec-1.1.0",
+ "uuid",
 ]
 
 [[package]]
